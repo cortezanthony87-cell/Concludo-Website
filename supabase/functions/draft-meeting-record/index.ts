@@ -284,7 +284,6 @@ export async function handleDraftRequest(request: Request): Promise<Response> {
           body: JSON.stringify({
             model: modelUsed,
             max_tokens: req.maxOutputTokens,
-            temperature: 0,
             system: req.system,
             messages: [{ role: 'user', content: req.user }],
           }),
