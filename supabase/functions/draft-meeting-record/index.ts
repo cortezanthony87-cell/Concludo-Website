@@ -266,6 +266,7 @@ export async function handleDraftRequest(request: Request): Promise<Response> {
     const BUDGET_MS = 140000;
     const PER_CALL_MS = 100000;
     const startedAt = Date.now();
+    let lastApiError = '';
 
     const transport = async (req: { system: string; user: string; maxOutputTokens: number }): Promise<string> => {
       const remaining = BUDGET_MS - (Date.now() - startedAt);
@@ -289,7 +290,12 @@ export async function handleDraftRequest(request: Request): Promise<Response> {
           }),
           signal: controller.signal,
         });
-        if (!res.ok) throw new Error('api_' + res.status);
+        if (!res.ok) {
+          let errType = '';
+          try { const ej = await res.json(); errType = String(ej?.error?.type || '').slice(0, 40) + ':' + String(ej?.error?.message || '').replace(/sk-[A-Za-z0-9_-]+/g, '[key]').slice(0, 120); } catch (_e) { errType = 'unreadable'; }
+          lastApiError = 'api_' + res.status + ' ' + errType;
+          throw new Error('api_' + res.status);
+        }
         const j = await res.json();
         inputTokens += j?.usage?.input_tokens || 0;
         outputTokens += j?.usage?.output_tokens || 0;
@@ -312,6 +318,7 @@ export async function handleDraftRequest(request: Request): Promise<Response> {
 
     if (result.drafting_method !== 'model') {
       outcome = 'fallback_' + String(result.reason).slice(0, 40);
+      if (lastApiError) console.log(JSON.stringify({ event: 'draft_meeting_record_api_error', detail: lastApiError }));
       return jsonResponse({ drafting_method: 'basic', reason: result.reason }, 200, request);
     }
 
