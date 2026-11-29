@@ -219,6 +219,8 @@ export async function handleDraftRequest(request: Request): Promise<Response> {
       if (plan === 'free_preview') {
         monthlyDraftLimit = 0;
         canUseModelDrafting = false;
+      } else if (plan === 'admin') {
+        monthlyDraftLimit = 1000; // founder testing account
       } else if (plan === 'pro_subscription' || plan === 'pro') {
         monthlyDraftLimit = 100;
       } else if (plan === 'team') {
