@@ -127,6 +127,7 @@ export function mountMeetingStudio(root, opts = {}) {
     outline: [],
     draftingMethod: opts.draftingMethod || null,
     draftingReason: null,
+    speakerNames: {},
   };
   const CAN_FILE = opts.canFile !== false;
   const CAN_DRAFT_EMAIL = opts.canDraftEmail !== false;
@@ -147,6 +148,43 @@ export function mountMeetingStudio(root, opts = {}) {
     if (S.draftNotes.trim()) list.push({ name: 'Pasted notes', kind: 'notes', text: S.draftNotes });
     return list;
   };
+
+  /* Speaker labels from recorders and pens read "Speaker 0", "Speaker 1". Names are only as good as the device, so the
+     person can name them here before the record is built, or leave them as they are. Nothing is guessed. */
+  const SPEAKER_LINE = /^\s*(?:\[?(?:\d{1,2}:)?\d{1,2}:\d{2}\]?\s+)?(Speaker\s+[A-Za-z0-9]+)(?=\s*(?:\[?(?:\d{1,2}:)?\d{1,2}:\d{2}\]?)?\s*(?::|$))/;
+  const detectSpeakers = () => {
+    const counts = new Map();
+    allSources().filter((x) => x.kind !== 'document').forEach((x) => {
+      x.text.split(/\r?\n/).forEach((line) => {
+        const m = line.match(SPEAKER_LINE);
+        if (m) { const k = m[1].replace(/\s+/g, ' '); counts.set(k, (counts.get(k) || 0) + 1); }
+      });
+    });
+    return [...counts.entries()].filter(([, n]) => n >= 2).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
+  };
+  const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const applySpeakerNames = (srcs) => {
+    const map = Object.entries(S.speakerNames).map(([k, v]) => [k, String(v || '').trim()]).filter(([, v]) => v);
+    if (!map.length) return srcs;
+    return srcs.map((x) => {
+      if (x.kind === 'document') return x;
+      let text = x.text;
+      map.forEach(([label, name]) => {
+        const re = new RegExp('^(\\s*(?:\\[?(?:\\d{1,2}:)?\\d{1,2}:\\d{2}\\]?\\s+)?)' + reEsc(label).replace(/ /g, '\\s+') + '(?=\\s*(?:\\[?(?:\\d{1,2}:)?\\d{1,2}:\\d{2}\\]?)?\\s*(?::|$))', 'gm');
+        text = text.replace(re, (_, pre) => pre + name);
+      });
+      return { ...x, text };
+    });
+  };
+  function speakerPanel() {
+    const found = detectSpeakers();
+    if (!found.length) return '';
+    return `<div class="cmo-speakers" role="group" aria-label="Name the speakers">
+      <h3>Who is speaking?</h3>
+      <p>Your recorder or pen labelled the speakers by number. It only knows a name if someone said it, so it can be wrong. Add names if you know them, or leave a box empty to keep the label as it is. Two labels with the same name are treated as one person.</p>
+      <div class="cmo-speaker-grid">${found.map(([label, n]) => `<label>${esc(label)} <span class="cmo-speaker-n">${n} turns</span><input type="text" data-speaker="${esc(label)}" value="${esc(S.speakerNames[label] || '')}" placeholder="Leave as ${esc(label)}" maxlength="60" autocomplete="off"></label>`).join('')}</div>
+    </div>`;
+  }
 
   /* ----------------------------------------------------------- shell */
   function render() {
@@ -181,7 +219,8 @@ export function mountMeetingStudio(root, opts = {}) {
   function viewImportClassic() {
     const srcs = allSources();
     const words = srcs.reduce((a, s) => a + s.text.split(/\s+/).filter(Boolean).length, 0);
-    const speakerLines = (S.draft.match(/^\s*(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*)?[A-Z][\w.'-]*(?:\s+[A-Z][\w.'-]*){0,3}\s*(?:\([^)]*\))?\s*:\s+\S/gm) || []).length;
+    const speakerLinesBase = (S.draft.match(/^\s*(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*)?[A-Z][\w.'-]*(?:\s+[A-Z][\w.'-]*){0,3}\s*(?:\([^)]*\))?\s*:\s+\S/gm) || []).length;
+    const speakerLines = Math.max(speakerLinesBase, detectSpeakers().reduce((a, [, k]) => a + k, 0));
     const stamps = (S.draft.match(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g) || []).length;
     const det = (k) => (S.detected[k] && S.meta[k] === S.detected[k] ? '<span class="detected">Detected</span>' : '');
     return `<div class="wrap">
@@ -211,6 +250,7 @@ export function mountMeetingStudio(root, opts = {}) {
                 <select data-kind="${i}" aria-label="Source type" class="btn sm" style="font-weight:500"><option value="transcript" ${s.kind === 'transcript' ? 'selected' : ''}>Transcript</option><option value="notes" ${s.kind === 'notes' ? 'selected' : ''}>Notes</option><option value="document" ${s.kind === 'document' ? 'selected' : ''}>Document</option></select>
                 <button class="btn ghost sm" data-rm="${i}" aria-label="Remove ${esc(s.name)}">${ic('trash')}</button></div>`)
               .join('')}</div>` : ''}
+            ${speakerPanel()}
             ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}
           </div>
         </section>
@@ -241,7 +281,8 @@ export function mountMeetingStudio(root, opts = {}) {
   function viewImportFuturistic() {
     const srcs = allSources();
     const words = srcs.reduce((a, s) => a + s.text.split(/\s+/).filter(Boolean).length, 0);
-    const speakerLines = (S.draft.match(/^\s*(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*)?[A-Z][\w.'-]*(?:\s+[A-Z][\w.'-]*){0,3}\s*(?:\([^)]*\))?\s*:\s+\S/gm) || []).length;
+    const speakerLinesBase = (S.draft.match(/^\s*(?:\[?\d{1,2}:\d{2}(?::\d{2})?\]?\s*)?[A-Z][\w.'-]*(?:\s+[A-Z][\w.'-]*){0,3}\s*(?:\([^)]*\))?\s*:\s+\S/gm) || []).length;
+    const speakerLines = Math.max(speakerLinesBase, detectSpeakers().reduce((a, [, k]) => a + k, 0));
     const stamps = (S.draft.match(/\b\d{1,2}:\d{2}(?::\d{2})?\b/g) || []).length;
     const det = (k) => (S.detected[k] && S.meta[k] === S.detected[k] ? '<span class="detected">Detected</span>' : '');
     const wordPillText = words === 1 ? '1 word in' : `${words.toLocaleString()} words in`;
@@ -297,6 +338,7 @@ export function mountMeetingStudio(root, opts = {}) {
             <select data-kind="${i}" aria-label="Source type" class="btn sm" style="font-weight:500"><option value="transcript" ${s.kind === 'transcript' ? 'selected' : ''}>Transcript</option><option value="notes" ${s.kind === 'notes' ? 'selected' : ''}>Notes</option><option value="document" ${s.kind === 'document' ? 'selected' : ''}>Document</option></select>
             <button class="btn ghost sm" data-rm="${i}" aria-label="Remove ${esc(s.name)}">${ic('trash')}</button></div>`)
           .join('')}</div>` : ''}
+        ${speakerPanel()}
         ${S.error ? `<div class="err" style="margin-top:12px">${esc(S.error)}</div>` : ''}
       </section>
 
@@ -392,7 +434,7 @@ export function mountMeetingStudio(root, opts = {}) {
     try {
       const meta = {};
       Object.entries(S.meta).forEach(([k, v]) => v && (meta[k] = v));
-      const srcs = allSources();
+      const srcs = applySpeakerNames(allSources());
       if (opts.draftMeetingRecord) {
         try {
           const res = await opts.draftMeetingRecord(srcs, meta);
@@ -569,7 +611,7 @@ export function mountMeetingStudio(root, opts = {}) {
       <div class="meta">${a.gaps.filter((g) => g !== 'Definition of done not stated').map((g) => `<span class="tag high">${ic('alert')}${esc(g)}</span>`).join('') || '<span class="tag ok">' + ic('check') + 'Owned and dated</span>'}${a.dueText ? `<span class="tag line">Said: “${esc(a.dueText)}”</span>` : ''}<span class="tag line">${a.horizon === 'now' ? 'This week' : a.horizon === 'next' ? 'Within 30 days' : a.horizon === 'later' ? 'Later' : 'Undated'}</span></div>
       <div class="edit"><label style="flex:1;min-width:220px">Task<input data-edit="actions:${a.id}:task" value="${esc(a.task)}" style="width:100%"></label>
       <label>Owner<select data-edit="actions:${a.id}:owner" class="${a.owner ? '' : 'miss'}"><option value="">Not named</option>${people.map((p) => `<option ${p === a.owner ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label>
-      <label>Due<input type="date" data-edit="actions:${a.id}:due" value="${a.due || ''}" class="${a.due ? '' : 'miss'}"></label></div>${evid(a.evidence[0])}</div>${decideBtns('actions', a)}</article>`).join('') : '<p class="note">Nothing needs attention here.</p>'}</div></section>`;
+      <label>Due<input type="date" data-edit="actions:${a.id}:due" value="${a.due || ''}" class="${a.due ? '' : 'miss'}"></label>${a.due ? '' : `<label>Why no date<select data-edit="actions:${a.id}:dueStatus" class="${a.dueStatus ? '' : 'miss'}"><option value="">No reason recorded</option>${CE.DUE_STATUS_OPTIONS.map((o) => `<option ${o === a.dueStatus ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>`}</div>${evid(a.evidence[0])}</div>${decideBtns('actions', a)}</article>`).join('') : '<p class="note">Nothing needs attention here.</p>'}</div></section>`;
   }
   function sectionRisks(m) {
     const xs = m.risks.filter((x) => show('risks', x));
@@ -670,7 +712,7 @@ export function mountMeetingStudio(root, opts = {}) {
       </div>`;
   }
   const H = (no, title, intro, id) => `<div class="d-h" data-anchor="${id}" data-label="${esc(title)}"><span class="no">${no}</span><h2>${esc(title)}</h2></div>${intro ? `<p class="d-intro">${esc(intro)}</p>` : ''}`;
-  const pillDue = (a) => (a.due ? `${short(a.due)}${a.dueApprox ? ' (approx.)' : ''}` : '<span class="miss">Not stated</span>');
+  const pillDue = (a) => (a.due ? `${short(a.due)}${a.dueApprox ? ' (approx.)' : ''}` : `<span class="miss">${a.dueStatus ? esc(a.dueStatus) : 'Not stated'}</span>`);
   const owner = (a) => (a.owner ? esc(a.owner) : '<span class="miss">Not named</span>');
   const horizonLabel = { now: 'This week', next: '30 days', later: 'Later', undated: 'Undated' };
 
@@ -1385,6 +1427,7 @@ export function mountMeetingStudio(root, opts = {}) {
     const t = ev.target;
     if (t.dataset.bind) { S[t.dataset.bind] = t.value; detectMeta(); updateSignals(); }
     if (t.dataset.meta) { S.meta[t.dataset.meta] = t.value; }
+    if (t.dataset.speaker) { S.speakerNames[t.dataset.speaker] = t.value; }
     if (t.dataset.field === 'correction-deadline') {
       S.correctionDeadline = t.value;
       const e = CE.followUpEmail(S.model, { audience: S.emailAudience, correctionDeadline: S.correctionDeadline });
@@ -1456,7 +1499,8 @@ export function mountMeetingStudio(root, opts = {}) {
       const [kind, id, field] = t.dataset.edit.split(':');
       const x = listFor(kind).find((i) => i.id === id);
       if (field === 'owner') { x.owner = t.value || undefined; x.ownerBasis = t.value ? 'stated' : 'none'; }
-      else if (field === 'due') { x.due = t.value || undefined; x.dueApprox = false; x.dueText = undefined; }
+      else if (field === 'due') { x.due = t.value || undefined; x.dueApprox = false; x.dueText = undefined; if (x.due) x.dueStatus = undefined; }
+      else if (field === 'dueStatus') { x.dueStatus = t.value || undefined; }
       else if (field === 'likelihood' || field === 'consequence') { x[field] = +t.value; const s = x.likelihood * x.consequence; x.rating = s >= 15 ? 'high' : s >= 9 ? 'medium' : 'low'; }
       else x[field] = t.value;
       CE.refresh(S.model);

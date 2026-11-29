@@ -115,6 +115,15 @@ export interface Decision {
   review: Review;
 }
 
+export const DUE_STATUS_OPTIONS = [
+  'Date not confirmed',
+  'Waiting on others',
+  'Needs more time',
+  'Depends on the product being ready',
+  'To be agreed at the next meeting',
+  'Ongoing, no end date',
+];
+
 export interface Action {
   id: string;
   task: string;
@@ -132,6 +141,7 @@ export interface Action {
   suggestedOwner?: string;
   due?: string;
   dueText?: string;
+  dueStatus?: string;
   dueRaw?: string;
   dueBasis?: 'stated' | 'stage_end' | 'none' | null;
   dueApprox: boolean;
@@ -1756,7 +1766,7 @@ export function refresh(m: MeetingModel): MeetingModel {
     }
     if (!a.owner) a.gaps.push('No owner named');
     else if (a.owner === 'Under review') a.gaps.push('Owner under review');
-    if (!a.due) a.gaps.push('No date stated');
+    if (!a.due) a.gaps.push(a.dueStatus ? `Date status: ${a.dueStatus.toLowerCase()}` : 'No date stated');
     else if (a.dueApprox) a.gaps.push('Date is approximate');
     if (!a.doneDefinition) a.gaps.push('Definition of done not stated');
   });
@@ -1794,7 +1804,7 @@ export function refresh(m: MeetingModel): MeetingModel {
   risks.filter((r) => r.rating === 'high' && !r.mitigation).forEach((r) => recs.push({ priority: 'Critical', title: `Agree a response and an owner for ${r.id}`, why: `Rated high from the wording used, and no response is on record.`, ref: r.id }));
   actions.filter((a) => !a.owner).forEach((a) => recs.push({ priority: 'High', title: `Name an owner for ${a.id}: ${lowerFirst(shorten(stripEnd(a.task), 70))}`, why: `${m.risks.some((r) => r.linkedAction === a.id && r.rating === 'high') ? 'This is the response to a high risk. ' : ''}Work without an owner is the most common reason an agreed action stalls.`, ref: a.id }));
   actions.filter((a) => a.owner === 'Under review').forEach((a) => recs.push({ priority: 'Medium', title: `Assign owner for ${a.id}: ${lowerFirst(shorten(stripEnd(a.task), 70))}`, why: `Action owner is currently marked under review.`, ref: a.id }));
-  actions.filter((a) => a.owner && a.owner !== 'Under review' && !a.due).forEach((a) => recs.push({ priority: 'High', title: `Set a date for ${a.id}: ${lowerFirst(shorten(stripEnd(a.task), 70))}`, why: `${a.owner} owns it, but no date was stated.`, ref: a.id }));
+  actions.filter((a) => a.owner && a.owner !== 'Under review' && !a.due).forEach((a) => recs.push({ priority: 'High', title: a.dueStatus ? `Confirm the date for ${a.id}: ${lowerFirst(shorten(stripEnd(a.task), 70))}` : `Set a date for ${a.id}: ${lowerFirst(shorten(stripEnd(a.task), 70))}`, why: a.dueStatus ? `${a.owner} owns it. Date status: ${a.dueStatus.toLowerCase()}.` : `${a.owner} owns it, but no date was stated.`, ref: a.id }));
   openItems.filter((o) => o.kind !== 'approval').forEach((o) => recs.push({ priority: 'Medium', title: `Put ${o.id} on the next agenda with a decision owner`, why: `Left open: “${shorten(o.question, 90)}”`, ref: o.id }));
   risks.filter((r) => r.rating !== 'high' && !r.mitigation).forEach((r) => recs.push({ priority: 'Medium', title: `Confirm how ${r.id} will be managed`, why: shorten(riskHeadline(r.risk), 110), ref: r.id }));
   m.recommendations = recs;
@@ -1898,7 +1908,7 @@ export function toMarkdown(m: MeetingModel, include: (r: { review: Review }) => 
   L.push('## Decisions', '');
   d.forEach((x) => L.push(`- **${x.id}** ${x.statement}${x.status === 'conditional' ? ` _(conditional: ${x.condition})_` : ''}  `, `  Source: ${cite(x.evidence[0])}`));
   L.push('', '## Actions', '', '| ID | Action | Owner | Due | Gaps |', '| --- | --- | --- | --- | --- |');
-  a.forEach((x) => L.push(`| ${x.id} | ${x.task} | ${x.owner ?? 'Not named'} | ${x.due ? fmtDate(x.due) + (x.dueApprox ? ' (approx.)' : '') : 'Not stated'} | ${x.gaps.join('; ') || 'None'} |`));
+  a.forEach((x) => L.push(`| ${x.id} | ${x.task} | ${x.owner ?? 'Not named'} | ${x.due ? fmtDate(x.due) + (x.dueApprox ? ' (approx.)' : '') : (x.dueStatus || 'Not stated')} | ${x.gaps.join('; ') || 'None'} |`));
   L.push('', '## Risks', '');
   r.forEach((x) => L.push(`- **${x.id}** (${x.rating}) ${x.risk}${x.mitigation ? `  \n  Response stated: ${x.mitigation}` : '  \n  Response: not stated'}`));
   L.push('', '## Open items', '');
