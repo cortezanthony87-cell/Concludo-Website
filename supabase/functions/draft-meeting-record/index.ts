@@ -324,6 +324,34 @@ export async function handleDraftRequest(request: Request): Promise<Response> {
     }
 
     outcome = 'model_success';
+    // Shape log: counts and rule names only, never transcript text or item text. Shows what the model returned versus what the
+    // validator kept, so a thin record can be explained without reading any content.
+    try {
+      const mm: any = result.model;
+      const rej: any[] = Array.isArray(mm?.rejected_model_items) ? mm.rejected_model_items : [];
+      const byRule: Record<string, number> = {};
+      const byCat: Record<string, number> = {};
+      rej.forEach((r: any) => {
+        const rule = String(r?.rule ?? 'unknown').slice(0, 40);
+        const cat = String(r?.category ?? 'unknown').slice(0, 20);
+        byRule[rule] = (byRule[rule] || 0) + 1;
+        byCat[cat] = (byCat[cat] || 0) + 1;
+      });
+      const note = Array.isArray(mm?.warnings) ? mm.warnings.find((w: unknown) => typeof w === 'string' && w.startsWith('Model draft')) : null;
+      console.log(JSON.stringify({
+        event: 'draft_meeting_record_shape',
+        kept: {
+          decisions: mm?.decisions?.length ?? 0,
+          actions: mm?.actions?.length ?? 0,
+          risks: mm?.risks?.length ?? 0,
+          open: mm?.openItems?.length ?? 0,
+        },
+        rejected_total: rej.length,
+        rejected_by_category: byCat,
+        rejected_by_rule: byRule,
+        note: typeof note === 'string' ? note.replace(/[^A-Za-z0-9 .,()_-]/g, '').slice(0, 120) : null,
+      }));
+    } catch (_e) { /* logging must never change the result */ }
     return jsonResponse({ model: result.model, draftingMethod: 'model', reason: null }, 200, request);
 
   } catch (err) {
