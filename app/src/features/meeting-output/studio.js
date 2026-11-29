@@ -840,7 +840,7 @@ export function mountMeetingStudio(root, opts = {}) {
     const c = confirmed();
     const total = allItems().length;
     if (p > 0) return `Draft: ${plural(p, 'item has', 'items have')} not yet been confirmed by a person.`;
-    if (total > 0 && c > 0) return 'Every item was confirmed or excluded by a person before circulation.';
+    if (total > 0 && c > 0) return 'All items are marked as reviewed. This record stays a draft until it is approved for circulation.';
     return 'Draft record for review. Outcomes have not been confirmed by a person.';
   };
   const fine = () => `<div class="fineprint">Prepared with Concludo from the sources listed in this record. Items were extracted from those sources. ${reviewLine()} Nothing in this record is added from outside the sources; where the meeting did not state an owner, a date or a response, the record says so. Risk ratings and meeting measures are indicative and meeting level only: Concludo does not score individuals.${/fictional/i.test(S.model.meta.organisation || '') ? ' This record uses a fictional sample meeting.' : ''}</div>`;
