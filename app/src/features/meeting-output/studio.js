@@ -104,6 +104,7 @@ export function mountMeetingStudio(root, opts = {}) {
   const ic = (n, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 
   /* ----------------------------------------------------------- state */
+  let BUILDING = false;
   const S = {
     step: 1,
     tab: 'paste',
@@ -223,7 +224,8 @@ export function mountMeetingStudio(root, opts = {}) {
             </div>
             <div class="field"><label for="m-org">Organisation ${det('organisation')}</label><input id="m-org" data-meta="organisation" value="${esc(S.meta.organisation)}" placeholder="Optional"></div>
             <div class="field"><label for="m-proj">Project ${det('project')}</label><input id="m-proj" data-meta="project" value="${esc(S.meta.project)}" placeholder="Optional"></div>
-            <button class="btn primary lg" style="width:100%" data-act="generate" ${srcs.length ? '' : 'disabled'}>${ic('spark')}<span>Build the meeting record</span></button>
+            <button class="btn primary lg${BUILDING ? ' cmo-building' : ''}" style="width:100%" data-act="generate" ${srcs.length && !BUILDING ? '' : 'disabled'} ${BUILDING ? 'aria-busy="true"' : ''}>${BUILDING ? '<span class="cmo-spin" aria-hidden="true"></span><span>Building your record…</span>' : `${ic('spark')}<span>Build the meeting record</span>`}</button>
+            ${BUILDING ? buildingNote() : ''}
             <div class="note">Concludo proposes. You confirm. Every item it finds links back to the line it came from, and anything not said in the meeting is shown as a gap, not filled in.</div>
           </div>
         </aside>
@@ -328,9 +330,10 @@ export function mountMeetingStudio(root, opts = {}) {
             <input id="m-proj" class="cmo-fut-in" data-meta="project" value="${esc(S.meta.project)}" placeholder="Optional">
           </div>
         </div>
-        <button class="cmo-fut-cta ${srcs.length ? 'ready' : ''}" data-act="generate" ${srcs.length ? '' : 'disabled'} type="button">
-          ${ic('spark')}<span>Build the meeting record</span>
+        <button class="cmo-fut-cta ${srcs.length && !BUILDING ? 'ready' : ''}${BUILDING ? ' cmo-building' : ''}" data-act="generate" ${srcs.length && !BUILDING ? '' : 'disabled'} ${BUILDING ? 'aria-busy="true"' : ''} type="button">
+          ${BUILDING ? '<span class="cmo-spin" aria-hidden="true"></span><span>Building your record…</span>' : `${ic('spark')}<span>Build the meeting record</span>`}
         </button>
+        ${BUILDING ? buildingNote() : ''}
         <div class="cmo-fut-note">
           Concludo proposes. You confirm. Every item it finds links back to the line it came from, and anything not said in the meeting is shown as a gap, not filled in.
         </div>
@@ -377,8 +380,15 @@ export function mountMeetingStudio(root, opts = {}) {
     }, 350);
   }
 
+  function buildingNote() {
+    return '<div class="cmo-building-note" role="status" aria-live="polite"><strong>Building your record. This can take 1 to 2 minutes.</strong> Please do not click Build again, refresh or close this page. Every extra click starts another run.</div>';
+  }
+
   async function generate() {
+    if (BUILDING) return;
+    BUILDING = true;
     S.error = '';
+    render();
     try {
       const meta = {};
       Object.entries(S.meta).forEach(([k, v]) => v && (meta[k] = v));
@@ -415,6 +425,7 @@ export function mountMeetingStudio(root, opts = {}) {
     } catch (e) {
       S.error = e.message || 'Could not read the sources.';
     }
+    BUILDING = false;
     render();
   }
 
@@ -1388,8 +1399,8 @@ export function mountMeetingStudio(root, opts = {}) {
     const srcs = allSources();
     const btn = root.querySelector('[data-act="generate"]');
     if (btn) {
-      btn.disabled = !srcs.length;
-      if (srcs.length) btn.classList.add('ready');
+      btn.disabled = !srcs.length || BUILDING;
+      if (srcs.length && !BUILDING) btn.classList.add('ready');
       else btn.classList.remove('ready');
     }
     const wc = root.querySelector('#wc');
