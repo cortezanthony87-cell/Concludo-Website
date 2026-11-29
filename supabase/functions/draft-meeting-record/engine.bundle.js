@@ -3994,7 +3994,7 @@ function refresh(m) {
     else if (a.owner === "Under review")
       a.gaps.push("Owner under review");
     if (!a.due)
-      a.gaps.push("No date stated");
+      a.gaps.push(a.dueStatus ? `Date status: ${a.dueStatus.toLowerCase()}` : "No date stated");
     else if (a.dueApprox)
       a.gaps.push("Date is approximate");
     if (!a.doneDefinition)
@@ -4031,7 +4031,7 @@ function refresh(m) {
   risks.filter((r) => r.rating === "high" && !r.mitigation).forEach((r) => recs.push({ priority: "Critical", title: `Agree a response and an owner for ${r.id}`, why: `Rated high from the wording used, and no response is on record.`, ref: r.id }));
   actions.filter((a) => !a.owner).forEach((a) => recs.push({ priority: "High", title: `Name an owner for ${a.id}: ${lowerFirst(shorten(stripEnd2(a.task), 70))}`, why: `${m.risks.some((r) => r.linkedAction === a.id && r.rating === "high") ? "This is the response to a high risk. " : ""}Work without an owner is the most common reason an agreed action stalls.`, ref: a.id }));
   actions.filter((a) => a.owner === "Under review").forEach((a) => recs.push({ priority: "Medium", title: `Assign owner for ${a.id}: ${lowerFirst(shorten(stripEnd2(a.task), 70))}`, why: `Action owner is currently marked under review.`, ref: a.id }));
-  actions.filter((a) => a.owner && a.owner !== "Under review" && !a.due).forEach((a) => recs.push({ priority: "High", title: `Set a date for ${a.id}: ${lowerFirst(shorten(stripEnd2(a.task), 70))}`, why: `${a.owner} owns it, but no date was stated.`, ref: a.id }));
+  actions.filter((a) => a.owner && a.owner !== "Under review" && !a.due).forEach((a) => recs.push({ priority: "High", title: a.dueStatus ? `Confirm the date for ${a.id}: ${lowerFirst(shorten(stripEnd2(a.task), 70))}` : `Set a date for ${a.id}: ${lowerFirst(shorten(stripEnd2(a.task), 70))}`, why: a.dueStatus ? `${a.owner} owns it. Date status: ${a.dueStatus.toLowerCase()}.` : `${a.owner} owns it, but no date was stated.`, ref: a.id }));
   openItems.filter((o) => o.kind !== "approval").forEach((o) => recs.push({ priority: "Medium", title: `Put ${o.id} on the next agenda with a decision owner`, why: `Left open: “${shorten(o.question, 90)}”`, ref: o.id }));
   risks.filter((r) => r.rating !== "high" && !r.mitigation).forEach((r) => recs.push({ priority: "Medium", title: `Confirm how ${r.id} will be managed`, why: shorten(riskHeadline(r.risk), 110), ref: r.id }));
   m.recommendations = recs;
@@ -4899,7 +4899,7 @@ function mergeModelDraft(ruleRecord, modelDraft, source, sourceKind = "transcrip
 }
 
 // src/lib/intelligence/modelDraftPrompt.ts
-var PROMPT_VERSION = "v21";
+var PROMPT_VERSION = "v22";
 var SOURCE_START = "<<<SOURCE_START>>>";
 var SOURCE_END = "<<<SOURCE_END>>>";
 var SYSTEM_PROMPT = [
@@ -4925,7 +4925,8 @@ var SYSTEM_PROMPT = [
   'next_meeting: { "date": ISO date string or null, "time": "h:mm am" or "h:mm pm" or null, "raw_text": string copied exactly from the source, "source_quote": string } or null.',
   `Write each statement as one plain sentence of no more than 30 words that does not end on "and", "or", "the", "to", "of", "but", "so" or "as". Within a category, word every item differently from every other: when two items concern the same thing, describe each person's distinct part in different words. Do not repeat the due date inside the task text.`,
   '14. Also return "participants": an array of the people who took part, each { "name": string copied exactly from the source }. Do not include labels, headings or words that are not people. Use the full name the source gives for each person, also for owners, "who" and consent: where the source defines initials ("GM (Graeme Mathers)"), write the full name, not the initials. When the source gives no names for the people present, list the roles it names instead ("Chair", "Treasurer", "Secretary"). When a task or a view belongs to a role or a group the source names ("the Treasurer is to", "two Board members", "the manager"), use that role as the owner or "who"; do not leave such an action out. List a role as a participant only when the source names no people. List only people who took part in the meeting, wrote the source, or were addressed in it; someone who is merely mentioned as the person who will do a later task is not a participant (they may still be the owner of that task). When notes or a letter are written in the first person and the writer is not named, list "Note author" as a participant and use "Note author" as the owner of the tasks the writer takes on ("I will speak to Bree on Monday").',
-  '15. Dates: in any statement, task, question, risk or insight, write a date only as the source states it, and never add a year the source did not state. In the ISO "due" and "date" fields, a day and month with no year means the next such date on or after the meeting date.'
+  '15. Dates: in any statement, task, question, risk or insight, write a date only as the source states it, and never add a year the source did not state. In the ISO "due" and "date" fields, a day and month with no year means the next such date on or after the meeting date.',
+  '16. Informal conversations (two or three people talking, with no agenda or minutes): record what the talk settled even when nobody uses formal words. A stated order of events ("let us see the product first", "once it is ready we can talk terms") is a decision to hold the next step until then, and "nothing has been agreed on terms yet" is a decision that no terms are agreed. A person saying they need to see, try or review something, or that they will meet, send, show or give something, is an action for them, and a named person offering the other a trial, demo or access is an action for the one who offers. Every question one person puts to another that the other does not answer with a concrete answer (cost, success rate, vision, terms, a what-if or a maybe) is an open question, one item per question. Prefer recording these over leaving them out: a reviewer removes any that are wrong, but nobody can add one that is missing. The quote rules in rule 3 still apply to every item.'
 ].join(`
 `);
 function buildUserMessage(input) {
@@ -4945,7 +4946,7 @@ function buildReviewMessage(input, firstDraft) {
   return [
     buildUserMessage(input),
     "",
-    'A first draft of this record is below. Read the source again from start to finish and return, in the same JSON format, only the items the first draft missed: decisions (including withdrawn, deferred, reversed and rejected ones), actions (including instructions not to do something and tasks owned by a role), open questions, risks, insights (one per person and view) and statements to verify. Do not repeat or reword any item already in the first draft. Use empty arrays where nothing was missed. Return participants and consent only if the first draft got them wrong; otherwise return "participants": [] and "consent": null.',
+    'A first draft of this record is below. Read the source again from start to finish and return, in the same JSON format, only the items the first draft missed: decisions (including withdrawn, deferred, reversed and rejected ones), actions (including instructions not to do something and tasks owned by a role), open questions, risks, insights (one per person and view) and statements to verify. Pay particular attention to informal talk: decisions to hold a step until another is done or that no terms are agreed, things a person needs to see or will show, give or arrange, and every question the other person did not answer concretely. Do not repeat or reword any item already in the first draft. Use empty arrays where nothing was missed. Return participants and consent only if the first draft got them wrong; otherwise return "participants": [] and "consent": null.',
     "FIRST DRAFT START",
     String(firstDraft ?? "").slice(0, 40000),
     "FIRST DRAFT END"
