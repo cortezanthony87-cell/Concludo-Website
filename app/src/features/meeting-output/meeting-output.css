@@ -1168,3 +1168,14 @@
 .cmo .cmo-speaker-grid input { padding: 9px 11px; border: 1px solid #C9D0DC; border-radius: 8px; font: 500 0.92rem 'Inter', sans-serif; color: #16263F; background: #F4F6FA; }
 .cmo .cmo-speaker-grid input:focus-visible { outline: 2px solid #E2B53C; outline-offset: 1px; }
 .cmo .cmo-speaker-n { font-weight: 400; color: #5A6478; font-size: 0.78rem; }
+.cmo .cmo-speaker-list { display: flex; flex-direction: column; gap: 14px; }
+.cmo .cmo-speaker-row { display: grid; grid-template-columns: minmax(180px, 240px) minmax(0, 1fr); gap: 14px; align-items: start; padding-top: 12px; border-top: 1px solid #E4E8EF; }
+.cmo .cmo-speaker-row label { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; font-weight: 700; color: #16263F; }
+.cmo .cmo-speaker-row input { padding: 9px 11px; border: 1px solid #C9D0DC; border-radius: 8px; font: 500 0.92rem 'Inter', sans-serif; color: #16263F; background: #F4F6FA; }
+.cmo .cmo-speaker-row input:focus-visible { outline: 2px solid #E2B53C; outline-offset: 1px; }
+.cmo .cmo-speaker-quotes { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.cmo .cmo-speaker-quotes blockquote { margin: 0; padding: 6px 10px; border-left: 3px solid #C9D0DC; background: #F4F6FA; border-radius: 4px; font-size: 0.84rem; line-height: 1.45; color: #16263F; overflow-wrap: anywhere; }
+.cmo .cmo-speaker-ref { font-weight: 700; color: #5A6478; margin-right: 4px; }
+.cmo .cmo-speaker-ok { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: #FFF8E6; border: 1px solid #E2B53C; color: #16263F; font-size: 0.86rem; }
+.cmo .cmo-speaker-actions { margin-top: 14px; }
+@media (max-width: 640px) { .cmo .cmo-speaker-row { grid-template-columns: 1fr; } }

@@ -2,6 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'fs';
 import * as CE from '../src/lib/intelligence/meetingEngine';
 
+const DASH = new RegExp('[' + String.fromCharCode(8211, 8212) + ']');
 const studio = readFileSync('src/features/meeting-output/studio.js', 'utf8');
 const css = readFileSync('src/features/meeting-output/meeting-output.css', 'utf8');
 
@@ -30,19 +31,24 @@ describe('Date status for actions without a date', () => {
   });
 });
 
-describe('Speaker naming before the record is built', () => {
-  test('panel, state and substitution exist', () => {
-    expect(studio).toContain('speakerNames');
-    expect(studio).toContain('function speakerPanel');
-    expect(studio).toContain('applySpeakerNames(allSources())');
+describe('Speaker naming in the Review step', () => {
+  test('card shows quotes, applies names to the record and keeps quotes verbatim', () => {
+    expect(studio).toContain('function speakerCard');
+    expect(studio).toContain('Who is who?');
+    expect(studio).toContain("act === 'apply-speakers'");
+    expect(studio).toContain("k === 'quote'");
     expect(studio).toContain('Leave as');
+  });
+  test('names are not asked for before the build', () => {
+    expect(studio).not.toContain('applySpeakerNames');
+    expect(studio).not.toContain('Who is speaking?');
   });
   test('panel styles are brand colours', () => {
     expect(css).toContain('.cmo .cmo-speakers');
     expect(css).toContain('#E2B53C');
   });
   test('no em or en dashes in new wording', () => {
-    const block = studio.slice(studio.indexOf('function speakerPanel'), studio.indexOf('function speakerPanel') + 1400);
-    expect(block).not.toMatch(/[–—]/);
+    const at = studio.indexOf('function speakerCard');
+    expect(studio.slice(at, at + 2400)).not.toMatch(DASH);
   });
 });

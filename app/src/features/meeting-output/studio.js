@@ -128,6 +128,7 @@ export function mountMeetingStudio(root, opts = {}) {
     draftingMethod: opts.draftingMethod || null,
     draftingReason: null,
     speakerNames: {},
+    speakerApplied: "",
   };
   const CAN_FILE = opts.canFile !== false;
   const CAN_DRAFT_EMAIL = opts.canDraftEmail !== false;
@@ -162,28 +163,84 @@ export function mountMeetingStudio(root, opts = {}) {
     });
     return [...counts.entries()].filter(([, n]) => n >= 2).sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true }));
   };
-  const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const applySpeakerNames = (srcs) => {
-    const map = Object.entries(S.speakerNames).map(([k, v]) => [k, String(v || '').trim()]).filter(([, v]) => v);
-    if (!map.length) return srcs;
+  /* Pens and recorders write "Speaker 0 00:07". The basic reader cannot take a digit as a name, so for that path the
+     labels become letters in order of how much each spoke (the same idea the full drafting uses). Quotes are untouched. */
+  const lettersForLabels = (srcs) => {
+    const counts = new Map();
+    srcs.filter((x) => x.kind !== 'document').forEach((x) => x.text.split(/\r?\n/).forEach((line) => {
+      const m = line.match(SPEAKER_LINE);
+      if (m && /^Speaker\s+\d+$/i.test(m[1].replace(/\s+/g, ' '))) { const k = m[1].replace(/\s+/g, ' '); counts.set(k, (counts.get(k) || 0) + 1); }
+    }));
+    const order = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([k]) => k).slice(0, 26);
+    const map = new Map(order.map((k, i) => [k, 'Speaker ' + String.fromCharCode(65 + i)]));
+    return map;
+  };
+  const normaliseSpeakerLabels = (srcs) => {
+    const map = lettersForLabels(srcs);
+    if (!map.size) return srcs;
     return srcs.map((x) => {
       if (x.kind === 'document') return x;
-      let text = x.text;
-      map.forEach(([label, name]) => {
-        const re = new RegExp('^(\\s*(?:\\[?(?:\\d{1,2}:)?\\d{1,2}:\\d{2}\\]?\\s+)?)' + reEsc(label).replace(/ /g, '\\s+') + '(?=\\s*(?:\\[?(?:\\d{1,2}:)?\\d{1,2}:\\d{2}\\]?)?\\s*(?::|$))', 'gm');
-        text = text.replace(re, (_, pre) => pre + name);
-      });
+      const text = x.text.split(/\r?\n/).map((line) => {
+        const m = line.match(SPEAKER_LINE);
+        if (!m) return line;
+        const to = map.get(m[1].replace(/\s+/g, ' '));
+        return to ? line.replace(m[1], to) : line;
+      }).join('\n');
       return { ...x, text };
     });
   };
-  function speakerPanel() {
-    const found = detectSpeakers();
-    if (!found.length) return '';
-    return `<div class="cmo-speakers" role="group" aria-label="Name the speakers">
-      <h3>Who is speaking?</h3>
-      <p>Your recorder or pen labelled the speakers by number. It only knows a name if someone said it, so it can be wrong. Add names if you know them, or leave a box empty to keep the label as it is. Two labels with the same name are treated as one person.</p>
-      <div class="cmo-speaker-grid">${found.map(([label, n]) => `<label>${esc(label)} <span class="cmo-speaker-n">${n} turns</span><input type="text" data-speaker="${esc(label)}" value="${esc(S.speakerNames[label] || '')}" placeholder="Leave as ${esc(label)}" maxlength="60" autocomplete="off"></label>`).join('')}</div>
-    </div>`;
+  /* Review step: speaker labels from a recorder or pen are numbers or letters, and which is which is hard to know before
+     reading the record. So names are added here, with the lines each speaker said shown beside the box. */
+  const reEsc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const labelRe = /^Speaker\b/i;
+  const speakerEvidence = (m) => {
+    const by = new Map();
+    const add = (name, ev, id) => {
+      if (!name) return;
+      if (!by.has(name)) by.set(name, []);
+      if (ev && ev.quote) by.get(name).push({ id, quote: ev.quote });
+    };
+    (m.participants || []).forEach((p) => add(p.name));
+    [m.decisions, m.actions, m.risks, m.openItems].forEach((xs) => (xs || []).forEach((x) => {
+      (x.evidence || []).forEach((ev) => add(ev.speaker, ev, x.id));
+      add(x.owner); add(x.calledBy); add(x.raisedBy); add(x.resolver);
+    }));
+    return by;
+  };
+  const replaceSpeakers = (node, map) => {
+    const names = Object.keys(map).sort((a, b) => b.length - a.length);
+    if (!names.length) return 0;
+    const re = new RegExp('(?<![A-Za-z0-9])(' + names.map(reEsc).join('|') + ')(?![A-Za-z0-9])', 'g');
+    let n = 0;
+    const walk = (o) => {
+      if (!o || typeof o !== 'object') return;
+      Object.keys(o).forEach((k) => {
+        const v = o[k];
+        if (typeof v === 'string') {
+          if (k === 'quote' || k === 'display_quote') return;
+          const out = v.replace(re, (mm) => { n += 1; return map[mm]; });
+          if (out !== v) o[k] = out;
+        } else walk(v);
+      });
+    };
+    walk(node);
+    return n;
+  };
+  function speakerCard(m) {
+    const by = speakerEvidence(m);
+    const labelled = [...by.keys()].filter((k) => labelRe.test(k)).sort();
+    if (!labelled.length) return '';
+    return `<section class="cmo-speakers" id="sec-speakers" aria-label="Who is who"><h3>Who is who?</h3>
+      <p>Your recorder or pen labelled the speakers and can be wrong. Read what each one said, then add a name if you are sure. Leave a box empty to keep the label. Names are applied to the whole record, so if the meeting had many people you can leave them all as they are.</p>
+      ${S.speakerApplied ? `<div class="cmo-speaker-ok" role="status">${esc(S.speakerApplied)}</div>` : ''}
+      <div class="cmo-speaker-list">${labelled.map((name) => {
+        const seen = new Set();
+        const quotes = (by.get(name) || []).filter((q) => (seen.has(q.quote) ? false : seen.add(q.quote))).sort((a, b) => b.quote.length - a.quote.length).slice(0, 3);
+        return `<div class="cmo-speaker-row"><label>${esc(name)}<input type="text" data-speaker="${esc(name)}" value="${esc(S.speakerNames[name] || '')}" placeholder="Leave as ${esc(name)}" maxlength="60" autocomplete="off"></label>
+          <div class="cmo-speaker-quotes">${quotes.length ? quotes.map((q) => `<blockquote><span class="cmo-speaker-ref">${esc(q.id || '')}</span> ${esc(shortTxt(q.quote, 170))}</blockquote>`).join('') : '<small>No quoted lines from this speaker in the record yet.</small>'}</div></div>`;
+      }).join('')}</div>
+      <div class="cmo-speaker-actions"><button class="btn primary sm" data-act="apply-speakers" type="button">${ic('check')}<span>Apply names</span></button></div>
+    </section>`;
   }
 
   /* ----------------------------------------------------------- shell */
@@ -250,7 +307,6 @@ export function mountMeetingStudio(root, opts = {}) {
                 <select data-kind="${i}" aria-label="Source type" class="btn sm" style="font-weight:500"><option value="transcript" ${s.kind === 'transcript' ? 'selected' : ''}>Transcript</option><option value="notes" ${s.kind === 'notes' ? 'selected' : ''}>Notes</option><option value="document" ${s.kind === 'document' ? 'selected' : ''}>Document</option></select>
                 <button class="btn ghost sm" data-rm="${i}" aria-label="Remove ${esc(s.name)}">${ic('trash')}</button></div>`)
               .join('')}</div>` : ''}
-            ${speakerPanel()}
             ${S.error ? `<div class="err">${esc(S.error)}</div>` : ''}
           </div>
         </section>
@@ -338,7 +394,6 @@ export function mountMeetingStudio(root, opts = {}) {
             <select data-kind="${i}" aria-label="Source type" class="btn sm" style="font-weight:500"><option value="transcript" ${s.kind === 'transcript' ? 'selected' : ''}>Transcript</option><option value="notes" ${s.kind === 'notes' ? 'selected' : ''}>Notes</option><option value="document" ${s.kind === 'document' ? 'selected' : ''}>Document</option></select>
             <button class="btn ghost sm" data-rm="${i}" aria-label="Remove ${esc(s.name)}">${ic('trash')}</button></div>`)
           .join('')}</div>` : ''}
-        ${speakerPanel()}
         ${S.error ? `<div class="err" style="margin-top:12px">${esc(S.error)}</div>` : ''}
       </section>
 
@@ -434,7 +489,7 @@ export function mountMeetingStudio(root, opts = {}) {
     try {
       const meta = {};
       Object.entries(S.meta).forEach(([k, v]) => v && (meta[k] = v));
-      const srcs = applySpeakerNames(allSources());
+      const srcs = allSources();
       if (opts.draftMeetingRecord) {
         try {
           const res = await opts.draftMeetingRecord(srcs, meta);
@@ -447,17 +502,17 @@ export function mountMeetingStudio(root, opts = {}) {
             S.draftingMethod = res.draftingMethod || 'model';
             S.draftingReason = res.reason || null;
           } else {
-            S.model = CE.analyseMeeting(srcs, meta);
+            S.model = CE.analyseMeeting(normaliseSpeakerLabels(srcs), meta);
             S.draftingMethod = 'basic';
             S.draftingReason = res && res.reason ? res.reason : null;
           }
         } catch (err) {
-          S.model = CE.analyseMeeting(srcs, meta);
+          S.model = CE.analyseMeeting(normaliseSpeakerLabels(srcs), meta);
           S.draftingMethod = 'basic';
           S.draftingReason = 'model_api_unavailable';
         }
       } else {
-        S.model = CE.analyseMeeting(srcs, meta);
+        S.model = CE.analyseMeeting(normaliseSpeakerLabels(srcs), meta);
         S.draftingMethod = 'basic';
         S.draftingReason = null;
       }
@@ -579,6 +634,7 @@ export function mountMeetingStudio(root, opts = {}) {
             : ''}
           ${m.warnings.map((w) => `<div class="warn">${ic('alert')}<span>${esc(w)}</span></div>`).join('')}
           <div class="toolbar"><div class="chipset"><button class="chip ${S.filter === 'all' ? 'on' : ''}" data-filter="all">All items</button><button class="chip ${S.filter === 'attn' ? 'on' : ''}" data-filter="attn">Needs attention (${attn})</button></div><span style="font-size:12.5px;color:var(--slate)">Edits update the record and the document straight away.</span></div>
+          ${speakerCard(m)}
           <section class="section" id="sec-bottom"><header><div><h2>Bottom line</h2><p>Written from the items below. It updates as you review.</p></div></header><div class="answer">${esc(m.bottomLine)}</div></section>
           ${sectionDecisions(m)}${sectionActions(m)}${sectionRisks(m)}${sectionOpen(m)}
           <section class="section" id="sec-figures"><header><div><h2>Key figures</h2><p>Amounts, percentages and counts stated in the sources.</p></div></header>${m.figures.length ? `<div class="figs">${m.figures.map((f) => `<div class="fig"><b>${esc(f.value)}</b><p>${esc(f.context)}</p><p style="font-size:11.5px">${esc(CE.cite(f.evidence))}</p></div>`).join('')}</div>` : '<p class="note">No figures stated.</p>'}</section>
@@ -1330,6 +1386,18 @@ export function mountMeetingStudio(root, opts = {}) {
     }
     if (act === 'pick') $('#file').click();
     if (act === 'generate') generate();
+    if (act === 'apply-speakers') {
+      const map = {};
+      root.querySelectorAll('[data-speaker]').forEach((el) => {
+        const v = String(el.value || '').replace(new RegExp('[' + String.fromCharCode(8211, 8212) + ']', 'g'), '-').trim();
+        if (v) map[el.getAttribute('data-speaker')] = v;
+      });
+      const n = replaceSpeakers(S.model, map);
+      S.speakerNames = {};
+      S.speakerApplied = Object.keys(map).length ? `Names applied in ${n} places. Check the items below.` : 'No names entered. Labels kept as they are.';
+      CE.refresh(S.model);
+      rerenderKeepScroll();
+    }
     if (act === 'confirm-all') {
       [...S.model.decisions, ...S.model.actions, ...S.model.risks, ...S.model.openItems].forEach((x) => x.review === 'proposed' && (x.review = 'confirmed'));
       CE.refresh(S.model);
