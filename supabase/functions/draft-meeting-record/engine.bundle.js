@@ -1354,6 +1354,25 @@ function applyRulesV3(model, text, sourceName, meetingDate, deps) {
   const stv = findStatements(turns);
   const nm = findNextMeeting(turns, meetingDate, deps);
   model.participants = names.map((n) => ({ name: n, role: roles.get(n), present: true }));
+  {
+    const NOT_NAMES = /^(?:I|We|You|They|He|She|It|Everyone|Everybody|Someone|Nobody|Sorry|Apologies|Thanks|Okay|Yes|No)$/;
+    const talk = turns.map((t) => t.text).join(" ");
+    const found = new Set;
+    for (const m of talk.matchAll(/\b([A-Z][a-z]+)\s+(?:has\s+|had\s+)?(?:sent|given|send|passed on)\s+(?:his|her|their)\s+apologies/g))
+      found.add(m[1]);
+    for (const m of talk.matchAll(/\bapologies\s+(?:from|for)\s+([A-Z][a-z]+)/g))
+      found.add(m[1]);
+    for (const m of talk.matchAll(/\b([A-Z][a-z]+)\s+(?:can't|cannot|won't be able to|will not be able to)\s+(?:make it|join|attend|be here)/g))
+      found.add(m[1]);
+    for (const name of found) {
+      if (NOT_NAMES.test(name) || names.some((n) => n.toLowerCase() === name.toLowerCase()))
+        continue;
+      model.participants.push({ name, present: false });
+    }
+  }
+  model.meta = model.meta || {};
+  if (!model.meta.chair && /\b(?:I'll start|I will start|let's (?:get )?(?:started|start|begin)|shall we (?:start|begin)|welcome|I'll chair|I'm chairing|kick (?:things )?off|thanks for coming)\b/i.test(turns[0].text))
+    model.meta.chair = chair;
   model.consent = {
     asked_by: cons.out.asked_by,
     answered_by: cons.out.answered_by,
@@ -3268,6 +3287,30 @@ function analyseMeeting(inputs, metaIn = {}) {
   };
   header.attendees.forEach(addPerson);
   allTurns.forEach((t) => t.speaker && addPerson({ name: t.speaker, present: true }));
+  {
+    const talk = allTurns.map((t) => t.text).join(" ");
+    const NOT_NAMES = /^(?:I|We|You|They|He|She|It|Everyone|Everybody|Someone|Nobody|Sorry|Apologies|Thanks|Okay|Yes|No)$/;
+    const found = new Set;
+    for (const m of talk.matchAll(/\b([A-Z][a-z]+)\s+(?:has\s+|had\s+)?(?:sent|given|send|passed on)\s+(?:his|her|their)\s+apologies/g))
+      found.add(m[1]);
+    for (const m of talk.matchAll(/\bapologies\s+(?:from|for)\s+([A-Z][a-z]+)/g))
+      found.add(m[1]);
+    for (const m of talk.matchAll(/\b([A-Z][a-z]+)\s+(?:can't|cannot|won't be able to|will not be able to)\s+(?:make it|join|attend|be here)/g))
+      found.add(m[1]);
+    for (const name of found) {
+      if (NOT_NAMES.test(name))
+        continue;
+      if (allTurns.some((t) => t.speaker && t.speaker.toLowerCase() === name.toLowerCase()))
+        continue;
+      if (!participants.some((x) => x.name.toLowerCase() === name.toLowerCase()))
+        participants.push({ name, present: false });
+    }
+  }
+  if (!header.chair) {
+    const first = allTurns.find((t) => t.speaker);
+    if (first && /\b(?:I'll start|I will start|let's (?:get )?(?:started|start|begin)|shall we (?:start|begin)|welcome|I'll chair|I'm chairing|kick (?:things )?off|thanks for coming)\b/i.test(first.text))
+      header.chair = first.speaker;
+  }
   KNOWN_NAMES = participants.flatMap((p) => p.name.split(" "));
   const resolveName = (raw) => {
     if (!raw)
@@ -3766,7 +3809,7 @@ function analyseMeeting(inputs, metaIn = {}) {
   const entities = [];
   const organiser = header.chair || (allTurns.length > 0 ? allTurns.slice(0, 5).find((t) => t.speaker)?.speaker || participants[0]?.name : participants[0]?.name);
   let consentRecord;
-  const consentAskTurnIdx = allTurns.findIndex((t) => /\b(?:is everyone fine with|okay if I|do you mind|fine if we|okay with everyone if|do I have your consent|consent to record|is it okay to record|okay to record this meeting)\b/i.test(t.text) && /\b(?:record|recording|recorder|notes|transcribe|transcription)\b/i.test(t.text));
+  const consentAskTurnIdx = allTurns.findIndex((t) => /\b(?:is everyone fine with|okay if I|do you mind|mind if I|fine if we|okay with everyone if|do I have your consent|consent to record|is it okay to record|okay to record this meeting|is that (?:alright|all right|okay|ok|fine) with|(?:alright|all right|okay|ok|fine) with you|happy (?:for me )?to record|happy with me recording)\b/i.test(t.text) && /\b(?:record|recording|recorder|notes|transcribe|transcription)\b/i.test(t.text));
   if (consentAskTurnIdx !== -1) {
     const askTurn = allTurns[consentAskTurnIdx];
     const askSpeaker = speakerOf(askTurn) || askTurn.speaker || null;
