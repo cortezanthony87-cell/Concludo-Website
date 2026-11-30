@@ -52,3 +52,23 @@ describe('Speaker naming in the Review step', () => {
     expect(studio.slice(at, at + 2400)).not.toMatch(DASH);
   });
 });
+
+describe('Removing a speaker who was only background noise', () => {
+  test('card offers a Not in the meeting tick and the handler removes attendance, owners and the balance score', () => {
+    expect(studio).toContain('data-speaker-ignore');
+    expect(studio).toContain('Not in the meeting');
+    expect(studio).toContain("S.model.participants = (S.model.participants || []).filter((pp) => !ignored.includes(pp.name))");
+    expect(studio).toContain("S.ignoredSpeakers = [];");
+    expect(css).toContain('cmo-speaker-ignore');
+    expect(studio).not.toMatch(DASH);
+  });
+  test('participation balance is not scored once a speaker is removed', () => {
+    const m: any = CE.analyseMeeting([{ name: 't', kind: 'transcript', text: 'Anthony: I will send the proposal on Friday.\nAlan: Good, thanks for that.\nSpeaker C: hmm.' }], { meetingDate: '2026-11-19' });
+    m.ignoredSpeakers = ['Speaker C'];
+    CE.refresh(m);
+    const d = m.health.dimensions.find((x: any) => x.key === 'balance');
+    expect(d.score).toBeNull();
+    expect(d.basis).toContain('removed from the attendance');
+  });
+});
+

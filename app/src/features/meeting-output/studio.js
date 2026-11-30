@@ -128,6 +128,8 @@ export function mountMeetingStudio(root, opts = {}) {
     draftingMethod: opts.draftingMethod || null,
     draftingReason: null,
     speakerNames: {},
+    speakerIgnore: {},
+    ignoredSpeakers: [],
     speakerApplied: "",
   };
   const CAN_FILE = opts.canFile !== false;
@@ -228,15 +230,16 @@ export function mountMeetingStudio(root, opts = {}) {
   };
   function speakerCard(m) {
     const by = speakerEvidence(m);
-    const labelled = [...by.keys()].filter((k) => labelRe.test(k)).sort();
+    const labelled = [...by.keys()].filter((k) => labelRe.test(k) && !(S.ignoredSpeakers || []).includes(k)).sort();
     if (!labelled.length) return '';
     return `<section class="cmo-speakers" id="sec-speakers" aria-label="Who is who"><h3>Who is who?</h3>
-      <p>Your recorder or pen labelled the speakers and can be wrong. Read what each one said, then add a name if you are sure. Leave a box empty to keep the label. Names are applied to the whole record, so if the meeting had many people you can leave them all as they are.</p>
+      <p>Your recorder or pen labelled the speakers and can be wrong. Read what each one said, then add a name if you are sure. Leave a box empty to keep the label. If a label is only background noise and nobody was really there, tick \"Not in the meeting\" to remove it from the attendance. Names are applied to the whole record, so if the meeting had many people you can leave them all as they are.</p>
       ${S.speakerApplied ? `<div class="cmo-speaker-ok" role="status">${esc(S.speakerApplied)}</div>` : ''}
       <div class="cmo-speaker-list">${labelled.map((name) => {
         const seen = new Set();
         const quotes = (by.get(name) || []).filter((q) => (seen.has(q.quote) ? false : seen.add(q.quote))).sort((a, b) => b.quote.length - a.quote.length).slice(0, 3);
         return `<div class="cmo-speaker-row"><label>${esc(name)}<input type="text" data-speaker="${esc(name)}" value="${esc(S.speakerNames[name] || '')}" placeholder="Leave as ${esc(name)}" maxlength="60" autocomplete="off"></label>
+          <label class="cmo-speaker-ignore"><input type="checkbox" data-speaker-ignore="${esc(name)}" ${S.speakerIgnore[name] ? 'checked' : ''}><span>Not in the meeting (background noise or a recorder error)</span></label>
           <div class="cmo-speaker-quotes">${quotes.length ? quotes.map((q) => `<blockquote><span class="cmo-speaker-ref">${esc(q.id || '')}</span> ${esc(shortTxt(q.quote, 170))}</blockquote>`).join('') : '<small>No quoted lines from this speaker in the record yet.</small>'}</div></div>`;
       }).join('')}</div>
       <div class="cmo-speaker-actions"><button class="btn primary sm" data-act="apply-speakers" type="button">${ic('check')}<span>Apply names</span></button></div>
@@ -485,6 +488,7 @@ export function mountMeetingStudio(root, opts = {}) {
     if (BUILDING) return;
     BUILDING = true;
     S.error = '';
+    S.ignoredSpeakers = []; S.speakerIgnore = {}; S.speakerApplied = '';
     render();
     try {
       const meta = {};
@@ -1392,9 +1396,23 @@ export function mountMeetingStudio(root, opts = {}) {
         const v = String(el.value || '').replace(new RegExp('[' + String.fromCharCode(8211, 8212) + ']', 'g'), '-').trim();
         if (v) map[el.getAttribute('data-speaker')] = v;
       });
+      const ignored = [...root.querySelectorAll('[data-speaker-ignore]')].filter((el) => el.checked).map((el) => el.getAttribute('data-speaker-ignore')).filter((nm) => !map[nm]);
       const n = replaceSpeakers(S.model, map);
+      let ownerless = 0;
+      if (ignored.length) {
+        S.model.participants = (S.model.participants || []).filter((pp) => !ignored.includes(pp.name));
+        [S.model.decisions, S.model.actions, S.model.risks, S.model.openItems].forEach((xs) => (xs || []).forEach((x) => {
+          ['owner', 'calledBy', 'raisedBy', 'resolver'].forEach((k) => { if (ignored.includes(x[k])) { x[k] = ''; if (k === 'owner') ownerless += 1; } });
+        }));
+        S.ignoredSpeakers = [...new Set([...(S.ignoredSpeakers || []), ...ignored])];
+        S.model.ignoredSpeakers = [...S.ignoredSpeakers];
+      }
       S.speakerNames = {};
-      S.speakerApplied = Object.keys(map).length ? `Names applied in ${n} places. Check the items below.` : 'No names entered. Labels kept as they are.';
+      S.speakerIgnore = {};
+      const parts = [];
+      if (Object.keys(map).length) parts.push(`Names applied in ${n} places.`);
+      if (ignored.length) parts.push(`${ignored.join(' and ')} removed from the attendance.${ownerless ? ` ${ownerless === 1 ? '1 action now has' : ownerless + ' actions now have'} no owner, so add one.` : ''}`);
+      S.speakerApplied = parts.length ? `${parts.join(' ')} Check the items below.` : 'No names entered. Labels kept as they are.';
       CE.refresh(S.model);
       rerenderKeepScroll();
     }
@@ -1496,6 +1514,7 @@ export function mountMeetingStudio(root, opts = {}) {
     if (t.dataset.bind) { S[t.dataset.bind] = t.value; detectMeta(); updateSignals(); }
     if (t.dataset.meta) { S.meta[t.dataset.meta] = t.value; }
     if (t.dataset.speaker) { S.speakerNames[t.dataset.speaker] = t.value; }
+    if (t.dataset.speakerIgnore) { S.speakerIgnore[t.dataset.speakerIgnore] = t.checked; }
     if (t.dataset.field === 'correction-deadline') {
       S.correctionDeadline = t.value;
       const e = CE.followUpEmail(S.model, { audience: S.emailAudience, correctionDeadline: S.correctionDeadline });

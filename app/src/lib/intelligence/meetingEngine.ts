@@ -1779,13 +1779,15 @@ export function refresh(m: MeetingModel): MeetingModel {
   const owned = actions.filter((a) => a.owner && a.owner !== 'Under review').length;
   const dated = actions.filter((a) => a.due).length;
   const mitigated = risks.filter((r) => r.mitigation).length;
-  const { balance, speakers, dateConfirmed } = m.signals;
+  const { balance: rawBalance, speakers, dateConfirmed } = m.signals;
+  const speakerRemoved = ((m as any).ignoredSpeakers || []).length > 0;
+  const balance = speakerRemoved ? null : rawBalance;
   m.health.dimensions = [
     { key: 'clarity', name: 'Decision clarity', score: pct(decisions.length, decisions.length + openItems.length), basis: `${decisions.length} decided, ${openItems.length} left open` },
     { key: 'ownership', name: 'Action ownership', score: pct(owned, actions.length), basis: `${owned} of ${actions.length} actions have a named owner` },
     { key: 'dating', name: 'Action dating', score: pct(dated, actions.length), basis: `${dated} of ${actions.length} actions have a date` },
     { key: 'mitigation', name: 'Risk response', score: pct(mitigated, risks.length), basis: `${mitigated} of ${risks.length} risks have a response on record` },
-    { key: 'balance', name: 'Participation balance', score: balance, basis: balance === null ? 'Needs a transcript with speaker labels' : `Spread of speaking across ${speakers} speakers. Meeting level only, no individual figures` },
+    { key: 'balance', name: 'Participation balance', score: balance, basis: speakerRemoved ? 'Not scored: a speaker was removed from the attendance' : balance === null ? 'Needs a transcript with speaker labels' : `Spread of speaking across ${speakers} speakers. Meeting level only, no individual figures` },
   ];
 
   const checks: GateCheck[] = [
