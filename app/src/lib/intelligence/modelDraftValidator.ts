@@ -631,11 +631,13 @@ const NUM_WORD_TIMES: Record<string, string> = { six: '6', seven: '7', eight: '8
  */
 function fallbackNextMeeting(text: string, meetingDate?: string): NextMeetingV3 | null {
   if (!meetingDate || !text) return null;
-  const re = /\b(?:let's|let us|shall we|we'll|we will)\s+(?:meet|catch up|talk|reconvene|speak)\b[^.!?\n]*/gi;
+  const re = /\b(?:let's|let us|shall we|we'll|we will)\s+(?:meet|catch up|talk|reconvene|speak|make it|say|do|go with|settle on)\b[^.!?\n]*/gi;
   let last: RegExpExecArray | null = null; let m: RegExpExecArray | null;
   while ((m = re.exec(text))) last = m;
   if (!last) return null;
   const raw = last[0].trim();
+  // The broad verbs (make it, say, do) only count when a weekday is named, so a deadline is not mistaken for a meeting.
+  if (!/\b(?:meet|catch up|reconvene)\b/i.test(raw) && !/\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.test(raw)) return null;
   const date = dayOfMonthAfter(raw, meetingDate);
   if (!date) return null;
   let time: string | null = null;
@@ -918,9 +920,18 @@ export function mergeModelDraft(ruleRecord: MeetingModel, modelDraft: unknown, s
   if (!hasNextMeeting(ruleRecord.next_meeting) && !hasNextMeeting((ruleRecord as any).nextMeeting) && v.nextMeeting) {
     out.next_meeting = v.nextMeeting;
   }
-  if (!hasNextMeeting(out.next_meeting) && !hasNextMeeting((out as any).nextMeeting)) {
-    const fb = fallbackNextMeeting(source?.text ?? '', (ruleRecord as any)?.meta?.meetingDate);
-    if (fb) out.next_meeting = fb;
+  {
+    // The last stated meeting wins. A fallback found later in the source than the model's own quote replaces it.
+    const srcText = source?.text ?? '';
+    const fb = fallbackNextMeeting(srcText, (ruleRecord as any)?.meta?.meetingDate);
+    const cur: any = out.next_meeting;
+    if (fb && !hasNextMeeting(cur) && !hasNextMeeting((out as any).nextMeeting)) {
+      out.next_meeting = fb;
+    } else if (fb && hasNextMeeting(cur) && cur.date !== fb.date) {
+      const curAt = cur.raw_text ? srcText.lastIndexOf(String(cur.raw_text).trim()) : -1;
+      const fbAt = srcText.lastIndexOf(String(fb.raw_text).trim());
+      if (curAt >= 0 && fbAt > curAt) { out.next_meeting = fb; delete (out as any).nextMeeting; }
+    }
   }
   // The timeline and the documents read nextMeeting (the rule engine's shape), so keep both shapes in step.
   if (hasNextMeeting(out.next_meeting) && !hasNextMeeting((out as any).nextMeeting) && out.next_meeting?.date) {

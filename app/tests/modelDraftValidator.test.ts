@@ -945,3 +945,13 @@ describe('next meeting fallback from the source', () => {
     expect(m.nextMeeting?.time).toBe('9:00 am');
   });
 });
+
+describe('last stated next meeting wins over an earlier model date', () => {
+  test('Tuesday the twenty-second is replaced by Monday the twenty-first at two', () => {
+    const text = 'We agreed to move the review to Thursday afternoon. Helen: Let us meet again in two weeks, Tuesday the twenty-second, same time.\nMei: Could we do the Monday instead?\nHelen: Fair. Let us make it Monday the twenty-first at two in the afternoon.';
+    const draft = { decisions: [goodDecision()], next_meeting: { date: '2026-12-22', time: '10:00 am', raw_text: 'Tuesday the twenty-second, same time', source_quote: 'Let us meet again in two weeks, Tuesday the twenty-second, same time.' } };
+    const m: any = mergeModelDraft({ meta: { meetingDate: '2026-12-08' }, next_meeting: null } as any, draft, { ...source, text } as any);
+    expect(m.next_meeting?.date).toBe('2026-12-21');
+    expect(m.next_meeting?.time).toBe('2:00 pm');
+  });
+});

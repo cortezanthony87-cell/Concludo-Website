@@ -5,7 +5,7 @@
  * environment and imports nothing. It is not wired into analyseMeeting().
  */
 
-export const PROMPT_VERSION = 'v26';
+export const PROMPT_VERSION = 'v27';
 
 export const SOURCE_START = '<<<SOURCE_START>>>';
 export const SOURCE_END = '<<<SOURCE_END>>>';
@@ -40,6 +40,9 @@ export const SYSTEM_PROMPT = [
   '19. Sensitive talk about a named person: when a speaker declines to discuss a named individual\'s performance, pay, rate, conduct or health on the record, or says to take it offline, record only the decision to take it offline. Never record that individual\'s performance, rate, pay or conduct as a risk, open question, action or insight, and never repeat it in any quote.',
   '20. Next meeting: when anyone fixes a day or time for the next meeting, fill next_meeting. If the day or time is changed later in the talk, the last stated day and time wins. Always give date as an ISO date worked out from the Meeting date line (for example Monday the seventh after a meeting on 2 December 2026 is 2026-12-07), never null when a day or date was said, and time as "9:00 am". Copy the words exactly into raw_text and source_quote. Only use null when no next meeting is mentioned.',
   '21. Dependencies and consent: (a) when the outcome depends on someone who is not in the meeting approving, agreeing or deciding (for example a client or a sponsor), record an open question about whether they will; (b) when a task depends on something that may not be finished in time (a test environment, a data load), record an open question about whether it will be; (c) when anyone doubts whether recording, sharing or using the conversation is permitted (for example whether a client allows recording), record a risk for it and record the consent as unknown.',
+  '22. Past agreements: something agreed at an earlier meeting (for example "last month we agreed", "as agreed before") and only mentioned again is not a decision of this meeting. Leave it out unless it is changed.',
+  '23. Instructions not to do something: "we do not email patients until X signs off" or "do not approve anything from that email" is one decision. Record it as a decision only. Do not also record it as an action unless a named person is asked to hold or check something.',
+  '24. Claims and objections: a figure or claim someone repeats from a seller or third party that nobody has seen in writing goes in statements_to_verify only, never as a decision or action. A person saying they would rather not be recorded is consent (declined), not a decision.',
 ].join('\n');
 
 export interface UserMessageInput {
