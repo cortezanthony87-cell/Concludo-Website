@@ -4929,6 +4929,9 @@ function mergeModelDraft(ruleRecord, modelDraft, source, sourceKind = "transcrip
     if (fb)
       out.next_meeting = fb;
   }
+  if (hasNextMeeting(out.next_meeting) && !hasNextMeeting(out.nextMeeting) && out.next_meeting?.date) {
+    out.nextMeeting = { date: out.next_meeting.date, time: out.next_meeting.time || undefined, mustProduce: out.next_meeting.summary || undefined, rawText: out.next_meeting.raw_text || undefined };
+  }
   if (v.replacementParticipants)
     o.participants = structuredClone(v.replacementParticipants);
   const ruleConsent = ruleRecord.consent;
