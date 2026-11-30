@@ -687,12 +687,17 @@ function extractNextMeeting(
   meetingTime?: string
 ): { date?: string; time?: string; mustProduce?: string; rawText?: string } | undefined {
   for (let i = turns.length - 1; i >= 0; i--) {
-    const text = turns[i].text;
+    let text = turns[i].text;
     if (/\b(?:give you a call|call you|be in touch|speak on the phone)\b/i.test(text) && !/\b(?:meet|meeting|check in)\b/i.test(text)) {
       continue;
     }
     const m = text.match(/\b(?:next (?:meeting|committee meeting|partners meeting|review|sprint planning|planning)|sprint planning|(?:shall we|let's)\s+meet(?:\s+again)?|check in again|same time next (?:monday|tuesday|wednesday|thursday|friday)|same time in (?:two|2) weeks|book the (?:shortlist )?review)\b/i);
     if (!m) continue;
+    // A correction before the final proposal ("no wait, that's the training day. Let's meet on Monday...") must not win: read from the last "let's meet" onwards.
+    if (/^(?:shall we|let's)\s+meet/i.test(m[0])) {
+      const lastIdx = text.search(/(?:shall we|let's)\s+meet(?![\s\S]*(?:shall we|let's)\s+meet)/i);
+      if (lastIdx > 0) text = text.slice(lastIdx);
+    }
 
     let date: string | undefined;
     let time: string | undefined;
