@@ -934,3 +934,12 @@ describe('next meeting date fallback', () => {
     expect(r.nextMeeting?.time).toBe('9:00 am');
   });
 });
+
+describe('next meeting fallback from the source', () => {
+  test('uses the last let us meet sentence when the model gave none', () => {
+    const text = 'We agreed to move the review to Thursday afternoon. Speaker 1: I would like us to meet next Wednesday, the ninth, no wait, that is the training day. Okay, let us meet on Monday the seventh at nine to check progress.\nSpeaker 2: Monday the seventh at nine, noted.';
+    const m: any = mergeModelDraft({ meta: { meetingDate: '2026-12-02' }, next_meeting: null } as any, { decisions: [goodDecision()], next_meeting: null }, { ...source, text } as any);
+    expect(m.next_meeting?.date).toBe('2026-12-07');
+    expect(m.next_meeting?.time).toBe('9:00 am');
+  });
+});

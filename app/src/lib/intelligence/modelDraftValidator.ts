@@ -624,6 +624,30 @@ function dayOfMonthAfter(text: string, meetingDate: string): string | null {
   return null;
 }
 
+const NUM_WORD_TIMES: Record<string, string> = { six: '6', seven: '7', eight: '8', nine: '9', ten: '10', eleven: '11', twelve: '12', one: '1', two: '2', three: '3', four: '4', five: '5' };
+/**
+ * Fallback when the model returned no usable next meeting: the last sentence in the source where
+ * people agree to meet, with a day of the month. Time only when stated. Returns null if unsure.
+ */
+function fallbackNextMeeting(text: string, meetingDate?: string): NextMeetingV3 | null {
+  if (!meetingDate || !text) return null;
+  const re = /\b(?:let's|let us|shall we|we'll|we will)\s+(?:meet|catch up|talk|reconvene|speak)\b[^.!?\n]*/gi;
+  let last: RegExpExecArray | null = null; let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) last = m;
+  if (!last) return null;
+  const raw = last[0].trim();
+  const date = dayOfMonthAfter(raw, meetingDate);
+  if (!date) return null;
+  let time: string | null = null;
+  const tm = raw.match(/\bat\s+(\d{1,2}(?::\d{2})?|six|seven|eight|nine|ten|eleven|twelve|one|two|three|four|five)\s*(am|pm)?\b/i);
+  if (tm) {
+    const n = NUM_WORD_TIMES[tm[1].toLowerCase()] ?? tm[1];
+    const ap = tm[2]?.toLowerCase() ?? (parseInt(n, 10) >= 7 && parseInt(n, 10) <= 11 ? 'am' : 'pm');
+    time = (n.includes(':') ? n : n + ':00') + ' ' + ap;
+  }
+  return { summary: null, date, time, raw_text: raw };
+}
+
 function validateNextMeeting(normSource: string, nm: unknown, meetingDate?: string): NextMeetingV3 | null {
   if (!isObject(nm)) return null;
   if (!nm.date && !nm.time) return null;
@@ -893,6 +917,10 @@ export function mergeModelDraft(ruleRecord: MeetingModel, modelDraft: unknown, s
   }
   if (!hasNextMeeting(ruleRecord.next_meeting) && !hasNextMeeting((ruleRecord as any).nextMeeting) && v.nextMeeting) {
     out.next_meeting = v.nextMeeting;
+  }
+  if (!hasNextMeeting(out.next_meeting) && !hasNextMeeting((out as any).nextMeeting)) {
+    const fb = fallbackNextMeeting(source?.text ?? '', (ruleRecord as any)?.meta?.meetingDate);
+    if (fb) out.next_meeting = fb;
   }
   if (v.replacementParticipants) o.participants = structuredClone(v.replacementParticipants);
   // Consent: the rule record's finding stands whenever it found who asked, with three exceptions
