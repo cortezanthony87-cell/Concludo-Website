@@ -2905,13 +2905,18 @@ function parsePerson(raw, present) {
 }
 function extractNextMeeting(turns, meetingDate, meetingTime) {
   for (let i = turns.length - 1;i >= 0; i--) {
-    const text = turns[i].text;
+    let text = turns[i].text;
     if (/\b(?:give you a call|call you|be in touch|speak on the phone)\b/i.test(text) && !/\b(?:meet|meeting|check in)\b/i.test(text)) {
       continue;
     }
     const m = text.match(/\b(?:next (?:meeting|committee meeting|partners meeting|review|sprint planning|planning)|sprint planning|(?:shall we|let's)\s+meet(?:\s+again)?|check in again|same time next (?:monday|tuesday|wednesday|thursday|friday)|same time in (?:two|2) weeks|book the (?:shortlist )?review)\b/i);
     if (!m)
       continue;
+    if (/^(?:shall we|let's)\s+meet/i.test(m[0])) {
+      const lastIdx = text.search(/(?:shall we|let's)\s+meet(?![\s\S]*(?:shall we|let's)\s+meet)/i);
+      if (lastIdx > 0)
+        text = text.slice(lastIdx);
+    }
     let date;
     let time;
     let mustProduce;
@@ -4606,7 +4611,30 @@ function emptyAccepted() {
 function hasNextMeeting(n) {
   return !!(n && (n.date || n.time));
 }
-function validateNextMeeting(normSource, nm) {
+var ORD_WORDS = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, eleventh: 11, twelfth: 12, thirteenth: 13, fourteenth: 14, fifteenth: 15, sixteenth: 16, seventeenth: 17, eighteenth: 18, nineteenth: 19, twentieth: 20, "twenty-first": 21, "twenty-second": 22, "twenty-third": 23, "twenty-fourth": 24, "twenty-fifth": 25, "twenty-sixth": 26, "twenty-seventh": 27, "twenty-eighth": 28, "twenty-ninth": 29, thirtieth: 30, "thirty-first": 31 };
+function dayOfMonthAfter(text, meetingDate) {
+  const m = text.toLowerCase().match(/\b(?:the\s+)?(first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth|eleventh|twelfth|thirteenth|fourteenth|fifteenth|sixteenth|seventeenth|eighteenth|nineteenth|twentieth|twenty-first|twenty-second|twenty-third|twenty-fourth|twenty-fifth|twenty-sixth|twenty-seventh|twenty-eighth|twenty-ninth|thirtieth|thirty-first|\d{1,2}(?:st|nd|rd|th))\b/);
+  if (!m)
+    return null;
+  const d = ORD_WORDS[m[1]] ?? parseInt(m[1], 10);
+  const base = /^\d{4}-\d{2}-\d{2}$/.test(meetingDate) ? new Date(meetingDate + "T00:00:00Z") : null;
+  if (!base || !d || d < 1 || d > 31)
+    return null;
+  let y = base.getUTCFullYear();
+  let mo = base.getUTCMonth();
+  for (let k = 0;k < 3; k++) {
+    const c = new Date(Date.UTC(y, mo, d));
+    if (c.getUTCDate() === d && c.getTime() > base.getTime())
+      return c.toISOString().slice(0, 10);
+    mo += 1;
+    if (mo > 11) {
+      mo = 0;
+      y += 1;
+    }
+  }
+  return null;
+}
+function validateNextMeeting(normSource, nm, meetingDate) {
   if (!isObject(nm))
     return null;
   if (!nm.date && !nm.time)
@@ -4618,9 +4646,17 @@ function validateNextMeeting(normSource, nm) {
     rawText = nm.source_quote;
   else
     return null;
+  let dateOut = typeof nm.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(nm.date) ? nm.date : null;
+  if (!dateOut && meetingDate) {
+    try {
+      dateOut = dayOfMonthAfter(rawText, meetingDate);
+    } catch {
+      dateOut = null;
+    }
+  }
   return {
     summary: typeof nm.summary === "string" ? nm.summary : null,
-    date: typeof nm.date === "string" ? nm.date : null,
+    date: dateOut,
     time: typeof nm.time === "string" ? nm.time : null,
     raw_text: rawText
   };
@@ -4759,7 +4795,7 @@ function validateModelDraft(input) {
     }
   }
   result.rejectedCount = result.rejected.length;
-  result.nextMeeting = validateNextMeeting(normHay, draft.next_meeting);
+  result.nextMeeting = validateNextMeeting(normHay, draft.next_meeting, input.ruleRecord?.meta?.meetingDate);
   result.consent = validateConsent(normSource, draft.consent, participants, input.source?.text ?? "", normHay);
   return result;
 }
@@ -4932,7 +4968,7 @@ var SYSTEM_PROMPT = [
   "17. Speakers and owners: a label such as Speaker A, Speaker B or Speaker C is a label, never a person. Never link a label to a personal name by guessing, and never write a name as the owner, in a headline or in a statement unless the source text itself says that name for that person (a speaker introduces themselves, or is addressed by name just before they reply). Where the source does not tell you, use the label exactly as written (for example Speaker A) as the owner or speaker. Never write a name for one person in one item and the label for the same person in another. A person named only in the talk (a partner, a client, a third party) is not a speaker.",
   "18. Checks before you answer an informal conversation: (a) when two people agree to meet, have a coffee or talk again, record both a decision (they agreed to meet) and one action naming both people as owners, never only one of them; (b) when someone floats a what-if or a suggestion (for example moving a service, hosting or a product to another place or market) and nobody answers it, record it as an open question; (c) a worry stated in the talk is a risk even when no one answers it.",
   "19. Sensitive talk about a named person: when a speaker declines to discuss a named individual's performance, pay, rate, conduct or health on the record, or says to take it offline, record only the decision to take it offline. Never record that individual's performance, rate, pay or conduct as a risk, open question, action or insight, and never repeat it in any quote.",
-  "20. Next meeting: when anyone fixes a day or time for the next meeting, fill next_meeting. If the day or time is changed later in the talk, the last stated day and time wins. Copy the words exactly into raw_text and source_quote. Only use null when no next meeting is mentioned.",
+  '20. Next meeting: when anyone fixes a day or time for the next meeting, fill next_meeting. If the day or time is changed later in the talk, the last stated day and time wins. Always give date as an ISO date worked out from the Meeting date line (for example Monday the seventh after a meeting on 2 December 2026 is 2026-12-07), never null when a day or date was said, and time as "9:00 am". Copy the words exactly into raw_text and source_quote. Only use null when no next meeting is mentioned.',
   "21. Dependencies and consent: (a) when the outcome depends on someone who is not in the meeting approving, agreeing or deciding (for example a client or a sponsor), record an open question about whether they will; (b) when a task depends on something that may not be finished in time (a test environment, a data load), record an open question about whether it will be; (c) when anyone doubts whether recording, sharing or using the conversation is permitted (for example whether a client allows recording), record a risk for it and record the consent as unknown."
 ].join(`
 `);
