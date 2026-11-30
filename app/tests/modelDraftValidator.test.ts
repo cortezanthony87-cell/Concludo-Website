@@ -955,3 +955,19 @@ describe('last stated next meeting wins over an earlier model date', () => {
     expect(m.next_meeting?.time).toBe('2:00 pm');
   });
 });
+
+describe('names given in confidence', () => {
+  const src = "Colin: One of the donors, Mr Haddad, is giving five thousand but he wants it to be anonymous. Please don't put his name in anything.\nYasmin: Understood. We'll list it as an anonymous donation.";
+  test('anonymousNames finds the donor and scrubNames removes every use', async () => {
+    const { anonymousNames, scrubNames } = await import('../src/lib/intelligence/modelDraftValidator');
+    const names = anonymousNames(src);
+    expect(names).toEqual(['Haddad']);
+    const out: any = scrubNames({ decisions: [{ text: "Mr Haddad's $5,000 gift is anonymous", quote: 'Mr Haddad is giving' }] }, names);
+    expect(JSON.stringify(out)).not.toContain('Haddad');
+    expect(out.decisions[0].text).toContain("the donor's");
+  });
+  test('no confidence request means nothing is scrubbed', async () => {
+    const { anonymousNames } = await import('../src/lib/intelligence/modelDraftValidator');
+    expect(anonymousNames('Mr Smith will chair the meeting. Dr Jones agreed.')).toEqual([]);
+  });
+});

@@ -5,7 +5,7 @@
  * environment and imports nothing. It is not wired into analyseMeeting().
  */
 
-export const PROMPT_VERSION = 'v27';
+export const PROMPT_VERSION = 'v28';
 
 export const SOURCE_START = '<<<SOURCE_START>>>';
 export const SOURCE_END = '<<<SOURCE_END>>>';
@@ -43,6 +43,7 @@ export const SYSTEM_PROMPT = [
   '22. Past agreements: something agreed at an earlier meeting (for example "last month we agreed", "as agreed before") and only mentioned again is not a decision of this meeting. Leave it out unless it is changed.',
   '23. Instructions not to do something: "we do not email patients until X signs off" or "do not approve anything from that email" is one decision. Record it as a decision only. Do not also record it as an action unless a named person is asked to hold or check something.',
   '24. Claims and objections: a figure or claim someone repeats from a seller or third party that nobody has seen in writing goes in statements_to_verify only, never as a decision or action. A person saying they would rather not be recorded is consent (declined), not a decision.',
+  '25. Names given in confidence: when someone asks that a donor, client or person stay anonymous or unnamed, never write that person\'s name anywhere in the output, including titles, quotes, risks, actions and open questions. Write "the donor" or "the client" instead.',
 ].join('\n');
 
 export interface UserMessageInput {

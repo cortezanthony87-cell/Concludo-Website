@@ -895,6 +895,32 @@ function fallback(rule: MeetingModel, reason: string): MergedRecord {
   return out;
 }
 
+
+// Names given in confidence. When the source asks that someone stay anonymous, their name is
+// replaced in every text field of the merged record, evidence quotes included.
+export function anonymousNames(text: string): string[] {
+  const names = new Set<string>();
+  const sentences = text.split(/(?<=[.!?\n])\s+/);
+  for (let i = 0; i < sentences.length; i++) {
+    const window = [sentences[i - 1] ?? '', sentences[i], sentences[i + 1] ?? ''].join(' ');
+    if (!/\b(anonymous|unnamed|name out|put his name|put her name|keep (?:his|her|their) name|not (?:be )?named)\b/i.test(window)) continue;
+    for (const m of sentences[i].matchAll(/\b(?:Mr|Mrs|Ms|Miss|Mx|Dr)\.?\s+([A-Z][a-z]+(?:[- ][A-Z][a-z]+)?)/g)) names.add(m[1]);
+  }
+  return [...names];
+}
+
+export function scrubNames(value: unknown, names: string[]): unknown {
+  if (!names.length) return value;
+  const re = new RegExp('(?:\\b(?:Mr|Mrs|Ms|Miss|Mx|Dr)\\.?\\s+)?\\b(?:' + names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?:\'s)?\\b', 'g');
+  const walk = (x: any): any => {
+    if (typeof x === 'string') return x.replace(re, (m) => (m.endsWith("'s") ? "the donor's" : 'the donor'));
+    if (Array.isArray(x)) return x.map(walk);
+    if (x && typeof x === 'object') { const o: any = {}; for (const k of Object.keys(x)) o[k] = walk(x[k]); return o; }
+    return x;
+  };
+  return walk(value);
+}
+
 export function mergeModelDraft(ruleRecord: MeetingModel, modelDraft: unknown, source: ValidatorSource, sourceKind: SourceKind = 'transcript'): MergedRecord {
   const v = validateModelDraft({ source, ruleRecord, draft: modelDraft, sourceKind });
   if (!v.parsed) return fallback(ruleRecord, 'unparseable output');
@@ -974,5 +1000,6 @@ export function mergeModelDraft(ruleRecord: MeetingModel, modelDraft: unknown, s
     warnings.push(`Model draft emptied ${category}: the draft supplied no validated items, so the rule engine items for this category were removed.`);
   }
   out.warnings = warnings;
+  { const hidden = anonymousNames(source?.text ?? ''); if (hidden.length) return scrubNames(out, hidden) as MergedRecord; }
   return out;
 }
