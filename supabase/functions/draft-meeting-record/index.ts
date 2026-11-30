@@ -145,9 +145,9 @@ export async function handleDraftRequest(request: Request): Promise<Response> {
   const t0 = Date.now();
   let userId: string | null = null;
   let meetingId: string | null = null;
-  // Optional test switch: the secret DRAFT_MODEL_OVERRIDE may name one allowed model. Unset means Sonnet.
+  // Optional test switch: the secret DRAFT_MODEL_OVERRIDE may name one allowed model. Unset means Opus. Only claude-sonnet-5-5 or claude-opus-5-5 are honoured.
   const modelOverride = typeof Deno !== 'undefined' ? Deno.env.get('DRAFT_MODEL_OVERRIDE') : process.env.DRAFT_MODEL_OVERRIDE;
-  let modelUsed = modelOverride === 'claude-opus-5-5' ? 'claude-opus-5-5' : 'claude-sonnet-5-5';
+  let modelUsed = modelOverride === 'claude-sonnet-5-5' ? 'claude-sonnet-5-5' : 'claude-opus-5-5';
   let inputTokens = 0;
   let outputTokens = 0;
   let outcome = 'pending';
