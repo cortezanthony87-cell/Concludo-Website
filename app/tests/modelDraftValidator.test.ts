@@ -941,5 +941,7 @@ describe('next meeting fallback from the source', () => {
     const m: any = mergeModelDraft({ meta: { meetingDate: '2026-12-02' }, next_meeting: null } as any, { decisions: [goodDecision()], next_meeting: null }, { ...source, text } as any);
     expect(m.next_meeting?.date).toBe('2026-12-07');
     expect(m.next_meeting?.time).toBe('9:00 am');
+    expect(m.nextMeeting?.date).toBe('2026-12-07');
+    expect(m.nextMeeting?.time).toBe('9:00 am');
   });
 });

@@ -922,6 +922,10 @@ export function mergeModelDraft(ruleRecord: MeetingModel, modelDraft: unknown, s
     const fb = fallbackNextMeeting(source?.text ?? '', (ruleRecord as any)?.meta?.meetingDate);
     if (fb) out.next_meeting = fb;
   }
+  // The timeline and the documents read nextMeeting (the rule engine's shape), so keep both shapes in step.
+  if (hasNextMeeting(out.next_meeting) && !hasNextMeeting((out as any).nextMeeting) && out.next_meeting?.date) {
+    (out as any).nextMeeting = { date: out.next_meeting.date, time: out.next_meeting.time || undefined, mustProduce: out.next_meeting.summary || undefined, rawText: out.next_meeting.raw_text || undefined };
+  }
   if (v.replacementParticipants) o.participants = structuredClone(v.replacementParticipants);
   // Consent: the rule record's finding stands whenever it found who asked, with three exceptions
   // that rest only on a validated model finding (quote in the source, every name a participant):
