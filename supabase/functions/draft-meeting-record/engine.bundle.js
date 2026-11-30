@@ -4008,13 +4008,15 @@ function refresh(m) {
   const owned = actions.filter((a) => a.owner && a.owner !== "Under review").length;
   const dated = actions.filter((a) => a.due).length;
   const mitigated = risks.filter((r) => r.mitigation).length;
-  const { balance, speakers, dateConfirmed } = m.signals;
+  const { balance: rawBalance, speakers, dateConfirmed } = m.signals;
+  const speakerRemoved = (m.ignoredSpeakers || []).length > 0;
+  const balance = speakerRemoved ? null : rawBalance;
   m.health.dimensions = [
     { key: "clarity", name: "Decision clarity", score: pct(decisions.length, decisions.length + openItems.length), basis: `${decisions.length} decided, ${openItems.length} left open` },
     { key: "ownership", name: "Action ownership", score: pct(owned, actions.length), basis: `${owned} of ${actions.length} actions have a named owner` },
     { key: "dating", name: "Action dating", score: pct(dated, actions.length), basis: `${dated} of ${actions.length} actions have a date` },
     { key: "mitigation", name: "Risk response", score: pct(mitigated, risks.length), basis: `${mitigated} of ${risks.length} risks have a response on record` },
-    { key: "balance", name: "Participation balance", score: balance, basis: balance === null ? "Needs a transcript with speaker labels" : `Spread of speaking across ${speakers} speakers. Meeting level only, no individual figures` }
+    { key: "balance", name: "Participation balance", score: balance, basis: speakerRemoved ? "Not scored: a speaker was removed from the attendance" : balance === null ? "Needs a transcript with speaker labels" : `Spread of speaking across ${speakers} speakers. Meeting level only, no individual figures` }
   ];
   const checks = [
     { label: "Every item traces to the source", pass: true, detail: "Each item links to a quote, source and line." },
@@ -4899,7 +4901,7 @@ function mergeModelDraft(ruleRecord, modelDraft, source, sourceKind = "transcrip
 }
 
 // src/lib/intelligence/modelDraftPrompt.ts
-var PROMPT_VERSION = "v24";
+var PROMPT_VERSION = "v25";
 var SOURCE_START = "<<<SOURCE_START>>>";
 var SOURCE_END = "<<<SOURCE_END>>>";
 var SYSTEM_PROMPT = [
@@ -4927,7 +4929,8 @@ var SYSTEM_PROMPT = [
   '14. Also return "participants": an array of the people who took part, each { "name": string copied exactly from the source }. Do not include labels, headings or words that are not people. Use the full name the source gives for each person, also for owners, "who" and consent: where the source defines initials ("GM (Graeme Mathers)"), write the full name, not the initials. When the source gives no names for the people present, list the roles it names instead ("Chair", "Treasurer", "Secretary"). When a task or a view belongs to a role or a group the source names ("the Treasurer is to", "two Board members", "the manager"), use that role as the owner or "who"; do not leave such an action out. List a role as a participant only when the source names no people. List only people who took part in the meeting, wrote the source, or were addressed in it; someone who is merely mentioned as the person who will do a later task is not a participant (they may still be the owner of that task). When notes or a letter are written in the first person and the writer is not named, list "Note author" as a participant and use "Note author" as the owner of the tasks the writer takes on ("I will speak to Bree on Monday").',
   '15. Dates: in any statement, task, question, risk or insight, write a date only as the source states it, and never add a year the source did not state. In the ISO "due" and "date" fields, a day and month with no year means the next such date on or after the meeting date.',
   '16. Informal conversations (two or three people talking, with no agenda or minutes): record what the talk settled even when nobody uses formal words. A stated order of events ("let us see the product first", "once it is ready we can talk terms") is a decision to hold the next step until then, and "nothing has been agreed on terms yet" is a decision that no terms are agreed. A person saying they need to see, try or review something, or that they will meet, send, show or give something, is an action for them, and a named person offering the other a trial, demo or access is an action for the one who offers. Every question one person puts to another that the other does not answer with a concrete answer (cost, success rate, vision, terms, a what-if or a maybe) is an open question, one item per question. An agreement to meet, try or review together is also a decision, and when two people each state the same meeting or task it is one action whose owner names both, not two. In the same talk, record a risk for each of these when a participant says or implies it: a crowded market with many competitors, a product that is not ready or not yet at full quality, interest or momentum that could fade after some months, reliance on a few partners to sell, a person admitting limited experience in something the plan depends on, and laws or consent rules that restrict recording; one risk per cause, each quoted from the words that raise it. Prefer recording these over leaving them out: a reviewer removes any that are wrong, but nobody can add one that is missing. The quote rules in rule 3 still apply to every item.',
-  "17. Speakers and owners: a label such as Speaker A, Speaker B or Speaker C is a label, never a person. Never link a label to a personal name by guessing, and never write a name as the owner, in a headline or in a statement unless the source text itself says that name for that person (a speaker introduces themselves, or is addressed by name just before they reply). Where the source does not tell you, use the label exactly as written (for example Speaker A) as the owner or speaker. Never write a name for one person in one item and the label for the same person in another. A person named only in the talk (a partner, a client, a third party) is not a speaker."
+  "17. Speakers and owners: a label such as Speaker A, Speaker B or Speaker C is a label, never a person. Never link a label to a personal name by guessing, and never write a name as the owner, in a headline or in a statement unless the source text itself says that name for that person (a speaker introduces themselves, or is addressed by name just before they reply). Where the source does not tell you, use the label exactly as written (for example Speaker A) as the owner or speaker. Never write a name for one person in one item and the label for the same person in another. A person named only in the talk (a partner, a client, a third party) is not a speaker.",
+  "18. Checks before you answer an informal conversation: (a) when two people agree to meet, have a coffee or talk again, record both a decision (they agreed to meet) and one action naming both people as owners, never only one of them; (b) when someone floats a what-if or a suggestion (for example moving a service, hosting or a product to another place or market) and nobody answers it, record it as an open question; (c) a worry stated in the talk is a risk even when no one answers it."
 ].join(`
 `);
 function buildUserMessage(input) {
