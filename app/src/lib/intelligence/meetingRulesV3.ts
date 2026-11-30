@@ -1214,6 +1214,23 @@ export function applyRulesV3(model: any, text: string, sourceName: string, meeti
 
   model.participants = names.map((n) => ({ name: n, role: roles.get(n), present: true }));
 
+  // Apologies named in the talk ("Beth sent her apologies") are recorded as absent.
+  {
+    const NOT_NAMES = /^(?:I|We|You|They|He|She|It|Everyone|Everybody|Someone|Nobody|Sorry|Apologies|Thanks|Okay|Yes|No)$/;
+    const talk = turns.map((t) => t.text).join(' ');
+    const found = new Set<string>();
+    for (const m of talk.matchAll(/\b([A-Z][a-z]+)\s+(?:has\s+|had\s+)?(?:sent|given|send|passed on)\s+(?:his|her|their)\s+apologies/g)) found.add(m[1]);
+    for (const m of talk.matchAll(/\bapologies\s+(?:from|for)\s+([A-Z][a-z]+)/g)) found.add(m[1]);
+    for (const m of talk.matchAll(/\b([A-Z][a-z]+)\s+(?:can't|cannot|won't be able to|will not be able to)\s+(?:make it|join|attend|be here)/g)) found.add(m[1]);
+    for (const name of found) {
+      if (NOT_NAMES.test(name) || names.some((n) => n.toLowerCase() === name.toLowerCase())) continue;
+      model.participants.push({ name, present: false });
+    }
+  }
+  // No chair in the header: the person who opens the meeting chairs it.
+  model.meta = model.meta || {};
+  if (!model.meta.chair && /\b(?:I'll start|I will start|let's (?:get )?(?:started|start|begin)|shall we (?:start|begin)|welcome|I'll chair|I'm chairing|kick (?:things )?off|thanks for coming)\b/i.test(turns[0].text)) model.meta.chair = chair;
+
   model.consent = {
     asked_by: cons.out.asked_by,
     answered_by: cons.out.answered_by,

@@ -971,3 +971,14 @@ describe('names given in confidence', () => {
     expect(anonymousNames('Mr Smith will chair the meeting. Dr Jones agreed.')).toEqual([]);
   });
 });
+
+describe('chair and apologies from the talk', () => {
+  test('the opener chairs, and a named apology is recorded as absent', async () => {
+    const eng: any = await import('../src/lib/intelligence/meetingEngine');
+    const text = "Yasmin: Evening everyone. I'll start. Beth sent her apologies, so it's the three of us.\nColin: Fine.\nNgaire: Yes, go ahead.\nYasmin: First item, the gala date. Saturday the twentieth of March at the Town Hall.\nColin: Agreed.\nNgaire: Agreed.\nYasmin: Good, that's decided. Colin, can you pay the deposit by Friday?\nColin: I will.\nYasmin: Thanks everyone.";
+    const m = eng.analyseMeeting([{ id: 'S1', name: 's.txt', kind: 'transcript', text }], { meetingDate: '2026-12-10' });
+    expect(m.meta.chair).toBe('Yasmin');
+    const beth = m.participants.find((p: any) => p.name === 'Beth');
+    expect(beth && beth.present).toBe(false);
+  });
+});

@@ -1003,6 +1003,26 @@ export function analyseMeeting(inputs: SourceInput[], metaIn: MeetingMetaInput =
   header.attendees.forEach(addPerson);
   allTurns.forEach((t) => t.speaker && addPerson({ name: t.speaker, present: true }));
 
+  // Apologies named in the talk ("Beth sent her apologies", "apologies from Beth") are recorded as absent.
+  {
+    const talk = allTurns.map((t) => t.text).join(' '); 
+    const NOT_NAMES = /^(?:I|We|You|They|He|She|It|Everyone|Everybody|Someone|Nobody|Sorry|Apologies|Thanks|Okay|Yes|No)$/;
+    const found = new Set<string>();
+    for (const m of talk.matchAll(/\b([A-Z][a-z]+)\s+(?:has\s+|had\s+)?(?:sent|given|send|passed on)\s+(?:his|her|their)\s+apologies/g)) found.add(m[1]);
+    for (const m of talk.matchAll(/\bapologies\s+(?:from|for)\s+([A-Z][a-z]+)/g)) found.add(m[1]);
+    for (const m of talk.matchAll(/\b([A-Z][a-z]+)\s+(?:can't|cannot|won't be able to|will not be able to)\s+(?:make it|join|attend|be here)/g)) found.add(m[1]);
+    for (const name of found) {
+      if (NOT_NAMES.test(name)) continue;
+      if (allTurns.some((t) => t.speaker && t.speaker.toLowerCase() === name.toLowerCase())) continue;
+      if (!participants.some((x) => x.name.toLowerCase() === name.toLowerCase())) participants.push({ name, present: false });
+    }
+  }
+  // No chair in the header: the person who opens the meeting ("I'll start", "welcome") chairs it.
+  if (!header.chair) {
+    const first = allTurns.find((t) => t.speaker);
+    if (first && /\b(?:I'll start|I will start|let's (?:get )?(?:started|start|begin)|shall we (?:start|begin)|welcome|I'll chair|I'm chairing|kick (?:things )?off|thanks for coming)\b/i.test(first.text)) header.chair = first.speaker;
+  }
+
   KNOWN_NAMES = participants.flatMap((p) => p.name.split(' '));
   const resolveName = (raw?: string): string | undefined => {
     if (!raw) return undefined;
@@ -1529,7 +1549,7 @@ export function analyseMeeting(inputs: SourceInput[], metaIn: MeetingMetaInput =
 
   // 1. Consent detection (Rule 5.3)
   let consentRecord: ConsentRecord | undefined;
-  const consentAskTurnIdx = allTurns.findIndex(t => /\b(?:is everyone fine with|okay if I|do you mind|fine if we|okay with everyone if|do I have your consent|consent to record|is it okay to record|okay to record this meeting)\b/i.test(t.text) && /\b(?:record|recording|recorder|notes|transcribe|transcription)\b/i.test(t.text));
+  const consentAskTurnIdx = allTurns.findIndex(t => /\b(?:is everyone fine with|okay if I|do you mind|mind if I|fine if we|okay with everyone if|do I have your consent|consent to record|is it okay to record|okay to record this meeting|is that (?:alright|all right|okay|ok|fine) with|(?:alright|all right|okay|ok|fine) with you|happy (?:for me )?to record|happy with me recording)\b/i.test(t.text) && /\b(?:record|recording|recorder|notes|transcribe|transcription)\b/i.test(t.text));
 
   if (consentAskTurnIdx !== -1) {
     const askTurn = allTurns[consentAskTurnIdx];
