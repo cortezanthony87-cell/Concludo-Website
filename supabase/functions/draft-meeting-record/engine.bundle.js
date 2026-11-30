@@ -4634,6 +4634,30 @@ function dayOfMonthAfter(text, meetingDate) {
   }
   return null;
 }
+var NUM_WORD_TIMES = { six: "6", seven: "7", eight: "8", nine: "9", ten: "10", eleven: "11", twelve: "12", one: "1", two: "2", three: "3", four: "4", five: "5" };
+function fallbackNextMeeting(text, meetingDate) {
+  if (!meetingDate || !text)
+    return null;
+  const re = /\b(?:let's|let us|shall we|we'll|we will)\s+(?:meet|catch up|talk|reconvene|speak)\b[^.!?\n]*/gi;
+  let last = null;
+  let m;
+  while (m = re.exec(text))
+    last = m;
+  if (!last)
+    return null;
+  const raw = last[0].trim();
+  const date = dayOfMonthAfter(raw, meetingDate);
+  if (!date)
+    return null;
+  let time = null;
+  const tm = raw.match(/\bat\s+(\d{1,2}(?::\d{2})?|six|seven|eight|nine|ten|eleven|twelve|one|two|three|four|five)\s*(am|pm)?\b/i);
+  if (tm) {
+    const n = NUM_WORD_TIMES[tm[1].toLowerCase()] ?? tm[1];
+    const ap = tm[2]?.toLowerCase() ?? (parseInt(n, 10) >= 7 && parseInt(n, 10) <= 11 ? "am" : "pm");
+    time = (n.includes(":") ? n : n + ":00") + " " + ap;
+  }
+  return { summary: null, date, time, raw_text: raw };
+}
 function validateNextMeeting(normSource, nm, meetingDate) {
   if (!isObject(nm))
     return null;
@@ -4899,6 +4923,11 @@ function mergeModelDraft(ruleRecord, modelDraft, source, sourceKind = "transcrip
   }
   if (!hasNextMeeting(ruleRecord.next_meeting) && !hasNextMeeting(ruleRecord.nextMeeting) && v.nextMeeting) {
     out.next_meeting = v.nextMeeting;
+  }
+  if (!hasNextMeeting(out.next_meeting) && !hasNextMeeting(out.nextMeeting)) {
+    const fb = fallbackNextMeeting(source?.text ?? "", ruleRecord?.meta?.meetingDate);
+    if (fb)
+      out.next_meeting = fb;
   }
   if (v.replacementParticipants)
     o.participants = structuredClone(v.replacementParticipants);
