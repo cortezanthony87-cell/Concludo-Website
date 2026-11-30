@@ -80,8 +80,9 @@ async function checkMonthlySpendAlert(serviceClient: any): Promise<void> {
 
     let totalSpendAud = 0;
     for (const row of logs) {
-      const inRateUSD = row.model?.includes('sonnet') ? PRICING.SONNET_IN_USD_PER_MTOK : PRICING.HAIKU_IN_USD_PER_MTOK;
-      const outRateUSD = row.model?.includes('sonnet') ? PRICING.SONNET_OUT_USD_PER_MTOK : PRICING.HAIKU_OUT_USD_PER_MTOK;
+      const isOpus = !!row.model?.includes('opus');
+      const inRateUSD = isOpus ? 4.00 : row.model?.includes('sonnet') ? PRICING.SONNET_IN_USD_PER_MTOK : PRICING.HAIKU_IN_USD_PER_MTOK;
+      const outRateUSD = isOpus ? 20.00 : row.model?.includes('sonnet') ? PRICING.SONNET_OUT_USD_PER_MTOK : PRICING.HAIKU_OUT_USD_PER_MTOK;
       const costUSD = ((row.input_tokens || 0) * inRateUSD + (row.output_tokens || 0) * outRateUSD) / 1000000;
       totalSpendAud += costUSD * PRICING.AUD_PER_USD;
     }
@@ -144,7 +145,9 @@ export async function handleDraftRequest(request: Request): Promise<Response> {
   const t0 = Date.now();
   let userId: string | null = null;
   let meetingId: string | null = null;
-  let modelUsed = 'claude-sonnet-5-5';
+  // Optional test switch: the secret DRAFT_MODEL_OVERRIDE may name one allowed model. Unset means Sonnet.
+  const modelOverride = typeof Deno !== 'undefined' ? Deno.env.get('DRAFT_MODEL_OVERRIDE') : process.env.DRAFT_MODEL_OVERRIDE;
+  let modelUsed = modelOverride === 'claude-opus-5-5' ? 'claude-opus-5-5' : 'claude-sonnet-5-5';
   let inputTokens = 0;
   let outputTokens = 0;
   let outcome = 'pending';

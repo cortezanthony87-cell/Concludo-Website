@@ -4638,7 +4638,7 @@ var NUM_WORD_TIMES = { six: "6", seven: "7", eight: "8", nine: "9", ten: "10", e
 function fallbackNextMeeting(text, meetingDate) {
   if (!meetingDate || !text)
     return null;
-  const re = /\b(?:let's|let us|shall we|we'll|we will)\s+(?:meet|catch up|talk|reconvene|speak)\b[^.!?\n]*/gi;
+  const re = /\b(?:let's|let us|shall we|we'll|we will)\s+(?:meet|catch up|talk|reconvene|speak|make it|say|do|go with|settle on)\b[^.!?\n]*/gi;
   let last = null;
   let m;
   while (m = re.exec(text))
@@ -4646,6 +4646,8 @@ function fallbackNextMeeting(text, meetingDate) {
   if (!last)
     return null;
   const raw = last[0].trim();
+  if (!/\b(?:meet|catch up|reconvene)\b/i.test(raw) && !/\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b/i.test(raw))
+    return null;
   const date = dayOfMonthAfter(raw, meetingDate);
   if (!date)
     return null;
@@ -4924,10 +4926,20 @@ function mergeModelDraft(ruleRecord, modelDraft, source, sourceKind = "transcrip
   if (!hasNextMeeting(ruleRecord.next_meeting) && !hasNextMeeting(ruleRecord.nextMeeting) && v.nextMeeting) {
     out.next_meeting = v.nextMeeting;
   }
-  if (!hasNextMeeting(out.next_meeting) && !hasNextMeeting(out.nextMeeting)) {
-    const fb = fallbackNextMeeting(source?.text ?? "", ruleRecord?.meta?.meetingDate);
-    if (fb)
+  {
+    const srcText = source?.text ?? "";
+    const fb = fallbackNextMeeting(srcText, ruleRecord?.meta?.meetingDate);
+    const cur = out.next_meeting;
+    if (fb && !hasNextMeeting(cur) && !hasNextMeeting(out.nextMeeting)) {
       out.next_meeting = fb;
+    } else if (fb && hasNextMeeting(cur) && cur.date !== fb.date) {
+      const curAt = cur.raw_text ? srcText.lastIndexOf(String(cur.raw_text).trim()) : -1;
+      const fbAt = srcText.lastIndexOf(String(fb.raw_text).trim());
+      if (curAt >= 0 && fbAt > curAt) {
+        out.next_meeting = fb;
+        delete out.nextMeeting;
+      }
+    }
   }
   if (hasNextMeeting(out.next_meeting) && !hasNextMeeting(out.nextMeeting) && out.next_meeting?.date) {
     out.nextMeeting = { date: out.next_meeting.date, time: out.next_meeting.time || undefined, mustProduce: out.next_meeting.summary || undefined, rawText: out.next_meeting.raw_text || undefined };
@@ -4969,7 +4981,7 @@ function mergeModelDraft(ruleRecord, modelDraft, source, sourceKind = "transcrip
 }
 
 // src/lib/intelligence/modelDraftPrompt.ts
-var PROMPT_VERSION = "v26";
+var PROMPT_VERSION = "v27";
 var SOURCE_START = "<<<SOURCE_START>>>";
 var SOURCE_END = "<<<SOURCE_END>>>";
 var SYSTEM_PROMPT = [
@@ -5001,7 +5013,10 @@ var SYSTEM_PROMPT = [
   "18. Checks before you answer an informal conversation: (a) when two people agree to meet, have a coffee or talk again, record both a decision (they agreed to meet) and one action naming both people as owners, never only one of them; (b) when someone floats a what-if or a suggestion (for example moving a service, hosting or a product to another place or market) and nobody answers it, record it as an open question; (c) a worry stated in the talk is a risk even when no one answers it.",
   "19. Sensitive talk about a named person: when a speaker declines to discuss a named individual's performance, pay, rate, conduct or health on the record, or says to take it offline, record only the decision to take it offline. Never record that individual's performance, rate, pay or conduct as a risk, open question, action or insight, and never repeat it in any quote.",
   '20. Next meeting: when anyone fixes a day or time for the next meeting, fill next_meeting. If the day or time is changed later in the talk, the last stated day and time wins. Always give date as an ISO date worked out from the Meeting date line (for example Monday the seventh after a meeting on 2 December 2026 is 2026-12-07), never null when a day or date was said, and time as "9:00 am". Copy the words exactly into raw_text and source_quote. Only use null when no next meeting is mentioned.',
-  "21. Dependencies and consent: (a) when the outcome depends on someone who is not in the meeting approving, agreeing or deciding (for example a client or a sponsor), record an open question about whether they will; (b) when a task depends on something that may not be finished in time (a test environment, a data load), record an open question about whether it will be; (c) when anyone doubts whether recording, sharing or using the conversation is permitted (for example whether a client allows recording), record a risk for it and record the consent as unknown."
+  "21. Dependencies and consent: (a) when the outcome depends on someone who is not in the meeting approving, agreeing or deciding (for example a client or a sponsor), record an open question about whether they will; (b) when a task depends on something that may not be finished in time (a test environment, a data load), record an open question about whether it will be; (c) when anyone doubts whether recording, sharing or using the conversation is permitted (for example whether a client allows recording), record a risk for it and record the consent as unknown.",
+  '22. Past agreements: something agreed at an earlier meeting (for example "last month we agreed", "as agreed before") and only mentioned again is not a decision of this meeting. Leave it out unless it is changed.',
+  '23. Instructions not to do something: "we do not email patients until X signs off" or "do not approve anything from that email" is one decision. Record it as a decision only. Do not also record it as an action unless a named person is asked to hold or check something.',
+  "24. Claims and objections: a figure or claim someone repeats from a seller or third party that nobody has seen in writing goes in statements_to_verify only, never as a decision or action. A person saying they would rather not be recorded is consent (declined), not a decision."
 ].join(`
 `);
 function buildUserMessage(input) {
