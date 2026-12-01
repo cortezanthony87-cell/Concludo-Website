@@ -14,3 +14,12 @@ describe('Full report shows consent and statements to verify', () => {
     expect(src).toContain('if (stvItems.length) b.push(');
   });
 });
+
+describe('tidy', () => {
+  it('does not double the full stop on the consent note', () => {
+    expect(src).toContain("String(c.note).replace(/\\.+\\s*$/, '')");
+  });
+  it('leaves corrected figures out of statements to verify', () => {
+    expect(src).toContain('replacing|replaces|correcting|corrected|correction');
+  });
+});
