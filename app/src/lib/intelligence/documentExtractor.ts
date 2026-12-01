@@ -195,9 +195,27 @@ function parseStageEnd(sStr: string): { date: string; precision: 'day' | 'month'
 }
 
 /** Fix 1 & 10: Resolve due date without defaulting year. */
+/**
+ * A date written without a year ("23 Jan") that falls well before the
+ * document's own date belongs to the next year, not the document's year.
+ * Applies only when the year was not stated in the cell.
+ */
+function rollForward(date: string, anchorIso: string | null | undefined): string {
+  if (!anchorIso || !/^\d{4}-\d{2}-\d{2}/.test(date) || !/^\d{4}-\d{2}-\d{2}/.test(anchorIso)) return date;
+  const d = Date.parse(date.slice(0, 10) + 'T00:00:00Z');
+  const a = Date.parse(anchorIso.slice(0, 10) + 'T00:00:00Z');
+  if (Number.isNaN(d) || Number.isNaN(a)) return date;
+  const sixtyDays = 60 * 24 * 60 * 60 * 1000;
+  if (d < a - sixtyDays) {
+    return String(parseInt(date.slice(0, 4), 10) + 1) + date.slice(4);
+  }
+  return date;
+}
+
 export function resolveTableDue(
   cellText: string,
-  baseYear: number | null
+  baseYear: number | null,
+  anchorIso?: string | null
 ): { date: string | null; raw: string | null } {
   const raw = cellText.trim();
   if (!raw) return { date: null, raw: null };
@@ -211,6 +229,7 @@ export function resolveTableDue(
   // 4-digit year in cell, or derived from document anchor/version
   const yearM = raw.match(/\b(20\d{2})\b/);
   const year = yearM ? parseInt(yearM[1], 10) : baseYear;
+  const roll = (d: string) => (yearM ? d : rollForward(d, anchorIso));
   if (!year) {
     // If no year stated or derivable, leave date empty
     return { date: null, raw };
@@ -224,7 +243,7 @@ export function resolveTableDue(
     const maxDays = daysInMonth(year, monthInt);
     const validDay = Math.min(dd, maxDays);
     return {
-      date: `${year}-${mon.monthNum}-${String(validDay).padStart(2, '0')}`,
+      date: roll(`${year}-${mon.monthNum}-${String(validDay).padStart(2, '0')}`),
       raw,
     };
   }
@@ -232,13 +251,14 @@ export function resolveTableDue(
   if (/end of/i.test(raw)) {
     const lastDay = daysInMonth(year, monthInt);
     return {
-      date: `${year}-${mon.monthNum}-${String(lastDay).padStart(2, '0')}`,
+      date: roll(`${year}-${mon.monthNum}-${String(lastDay).padStart(2, '0')}`),
       raw,
     };
   }
 
+  const monthOnly = roll(`${year}-${mon.monthNum}-01`).slice(0, 7);
   return {
-    date: `${year}-${mon.monthNum}`,
+    date: monthOnly,
     raw,
   };
 }
@@ -656,7 +676,7 @@ export function analyseDocumentMode(inputs: SourceInput[], metaIn: MeetingMetaIn
               }
             }
 
-            const { date: tableDueDate, raw: tableDueRaw } = resolveTableDue(rawDue, baseYear);
+            const { date: tableDueDate, raw: tableDueRaw } = resolveTableDue(rawDue, baseYear, docDate || anchorDate);
 
             actions.push({
               id: `X${String(actions.length + 1).padStart(2, '0')}`,
@@ -721,7 +741,7 @@ export function analyseDocumentMode(inputs: SourceInput[], metaIn: MeetingMetaIn
           const dueM = fullTask.match(/\bby\s+((?:[A-Za-z]+,?\s+)?(?:\d{1,2}\s+[A-Za-z]+|[A-Za-z]+\s+\d{1,2}))/i);
           if (dueM) {
             dueRaw = dueM[1].trim();
-            const rDue = resolveTableDue(dueRaw, baseYear);
+            const rDue = resolveTableDue(dueRaw, baseYear, docDate || anchorDate);
             dueDate = rDue.date || undefined;
             dueBasis = dueDate ? 'stated' : null;
             fullTask = fullTask.slice(0, dueM.index).trim();
@@ -772,7 +792,7 @@ export function analyseDocumentMode(inputs: SourceInput[], metaIn: MeetingMetaIn
   const nextMeetM = fullText.match(/\b(?:agreed to meet again|meet again|next meeting)\s+(?:on\s+)?((?:Tuesday|Wednesday|Thursday|Friday|Monday|Saturday|Sunday)?,?\s*\d{1,2}\s+[A-Za-z]+(?:\s+\d{4})?)/i);
   if (nextMeetM) {
     const rawMeet = nextMeetM[1].trim();
-    const rDue = resolveTableDue(rawMeet, baseYear);
+    const rDue = resolveTableDue(rawMeet, baseYear, docDate || anchorDate);
     if (rDue.date) {
       nextMeeting = {
         date: rDue.date,

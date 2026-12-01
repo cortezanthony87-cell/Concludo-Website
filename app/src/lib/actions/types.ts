@@ -55,6 +55,7 @@ export interface ActionRecord {
   source_id: string | null;
   source_url: string | null;
   origin_marker: string | null;
+  provenance?: Record<string, unknown> | null;
   version?: number;
   created_at: string;
   updated_at: string;

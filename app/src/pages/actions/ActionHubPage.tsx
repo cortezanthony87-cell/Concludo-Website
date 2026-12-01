@@ -24,6 +24,7 @@ import {
 } from '../../lib/actions/types';
 import { approveCandidate, dismissCandidate, fetchCandidates } from '../../lib/actions/actionCandidates';
 import { calculateActionBuckets, getActionBucket } from '../../lib/actions/actionBuckets';
+import { parsePlanFields, sourceLabel, isUnclearTitle, summarisePlans, matchesPlanFilter } from '../../lib/actions/actionPlans';
 import { melbourneToday, effectiveStatus } from '../../lib/intel/actionStatus';
 import {
   parseActionRegisterCsv,
@@ -78,6 +79,7 @@ export const ActionHubPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<string>('my');
   const [activeSummaryFilter, setActiveSummaryFilter] = useState<SummaryFilterKey>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [planFilter, setPlanFilter] = useState<{ planKey: string; stage?: string | null } | null>(null);
 
   // Modals & Drawers
   const [showReviewPanel, setShowReviewPanel] = useState(false);
@@ -769,6 +771,11 @@ export const ActionHubPage: React.FC = () => {
       list = list.filter((a) => getActionBucket(a, now) === 'Pending');
     }
 
+    // Plan and stage filter
+    if (planFilter) {
+      list = list.filter((a) => matchesPlanFilter(a as any, planFilter));
+    }
+
     // Search query filter
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -782,7 +789,12 @@ export const ActionHubPage: React.FC = () => {
     }
 
     return list;
-  }, [actions, scope, user?.id, activeTab, searchQuery, now, todayStr]);
+  }, [actions, scope, user?.id, activeTab, searchQuery, now, todayStr, planFilter]);
+
+  const planSummaries = useMemo(() => {
+    const visible = scope === 'my' && user?.id ? actions.filter((a) => a.user_id === user.id || a.assigned_user_id === user.id) : actions;
+    return summarisePlans(visible as any, now);
+  }, [actions, scope, user?.id, now]);
 
   const currentViewLabel = useMemo(() => {
     if (activeSummaryFilter === 'in_progress') return 'In progress';
@@ -1249,6 +1261,56 @@ export const ActionHubPage: React.FC = () => {
       </div>
       )}
 
+      {/* Plans strip */}
+      {planSummaries.length > 0 && (
+        <section className="ach-plans" aria-label="Plans">
+          {planSummaries.map((p) => {
+            const isActive = planFilter?.planKey === p.planKey;
+            return (
+              <div key={p.planKey} className={`ach-plan${isActive ? ' on' : ''}`}>
+                <button
+                  type="button"
+                  className="ach-plan-head"
+                  aria-pressed={isActive && !planFilter?.stage}
+                  onClick={() => setPlanFilter(isActive && !planFilter?.stage ? null : { planKey: p.planKey })}
+                >
+                  <b>{p.planLabel}</b>
+                  <span>
+                    {p.completed} of {p.total} done
+                    {p.overdue > 0 ? ` \u00b7 ${p.overdue} overdue` : ''}
+                    {p.unscheduled > 0 ? ` \u00b7 ${p.unscheduled} unscheduled` : ''}
+                  </span>
+                </button>
+                <div className="ach-plan-stages">
+                  {p.stages.map((s) => {
+                    const on = isActive && planFilter?.stage === s.stage;
+                    return (
+                      <button
+                        type="button"
+                        key={s.stage}
+                        className={on ? 'on' : ''}
+                        aria-pressed={on}
+                        title={`${s.completed} of ${s.total} done${s.overdue ? `, ${s.overdue} overdue` : ''}`}
+                        onClick={() => setPlanFilter(on ? null : { planKey: p.planKey, stage: s.stage })}
+                      >
+                        {s.stage.split(':')[0]}
+                        <i>{s.completed}/{s.total}</i>
+                        {s.overdue > 0 && <em>{s.overdue} overdue</em>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })}
+          {planFilter && (
+            <button type="button" className="ach-plan-clear" onClick={() => setPlanFilter(null)}>
+              Clear plan filter
+            </button>
+          )}
+        </section>
+      )}
+
       {/* Saved View Tabs */}
       <div className="ach-tabs">
         <button
@@ -1542,6 +1604,21 @@ export const ActionHubPage: React.FC = () => {
                       }}
                     >
                       <span className="ach-task-title">{row.action_title}</span>
+                      {(() => {
+                        const pf = parsePlanFields(row as any);
+                        const unclear = isUnclearTitle(row.action_title);
+                        if (!pf.ref && !pf.stage && !pf.doneWhen && !unclear) return null;
+                        return (
+                          <div className="ach-task-meta">
+                            {pf.ref && <code>{pf.ref}</code>}
+                            {pf.stage && <span>{pf.stage.split(':')[0]}</span>}
+                            {pf.doneWhen && <span title="The test for done">Done when: {pf.doneWhen}</span>}
+                            {unclear && row.source_type === 'imported_document' && (
+                              <span className="ach-unclear" title="This title may not make sense on its own. Edit it so a stranger could act on it.">Needs a clearer title</span>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td style={{ overflow: 'visible', width: '115px' }}>
                       <div className="ach-dd" style={{ position: 'relative', zIndex: isPriorityMenuOpen ? 120 : 1 }}>
@@ -1665,7 +1742,7 @@ export const ActionHubPage: React.FC = () => {
                     <td>{row.assigned_user_name || row.owner_name || 'Anthony'}</td>
                     <td>{row.due_date ? row.due_date : 'Unscheduled'}</td>
                     <td>{row.projects?.title || row.projects?.project_name || 'Internal'}</td>
-                    <td>{row.source_type || 'Meeting'}</td>
+                    <td>{sourceLabel(row as any)}</td>
                     <td>
                       {linkedCalendarIds.has(row.id) ? (
                         <span className="ach-cal-linked-badge" title="Synchronised with Concludo Calendar">
