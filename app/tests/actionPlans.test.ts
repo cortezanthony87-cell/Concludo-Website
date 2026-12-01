@@ -91,3 +91,49 @@ describe('plans', () => {
     expect(planLabelFromName('Concludo_Action_Plan_v1.docx')).toBe('Concludo Action Plan v1');
   });
 });
+
+import { buildPlanContext, effectiveStage, relatedRow, OTHER_PLAN_LINES } from '../src/lib/actions/actionPlans';
+
+describe('plans: stage correction by reference letter', () => {
+  const mk = (ref: string | null, title: string, stage: string) =>
+    plan({
+      action_title: title,
+      action_description: `Stage: ${stage}\nDone when: x`,
+      provenance: {
+        document_name: 'Concludo_Action_Plan_v1.docx',
+        quote: ref ? `| ${ref} | ${title} |` : `${title}`,
+      },
+    });
+  const rows = [
+    mk('D01', 'Open Starter, Pro and Team at the founding rate', 'Days 61 to 90'),
+    mk('D02', 'Convert the 5 design partners', 'Days 61 to 90'),
+    mk('D07', 'Keep an incident log for billing and data', 'Year 3'),
+    mk('H01', 'Hire the first employee when MRR passes AU$40,000', 'Year 3'),
+    mk(null, '50 personal outreach touches a week', 'Year 3'),
+    mk(null, 'Retire or fix it before live checkout (C06)', 'Year 3'),
+    mk('C06', 'Retire or fix the bundle product in Stripe', 'Days 31 to 60'),
+  ];
+  const ctx = buildPlanContext(rows);
+
+  it('a row with a reference takes the stage most of its letter carry', () => {
+    expect(effectiveStage(rows[2], ctx)).toBe('Days 61 to 90');
+    expect(effectiveStage(rows[3], ctx)).toBe('Year 3');
+  });
+  it('a row with no reference goes to Other plan lines when the plan uses references', () => {
+    expect(effectiveStage(rows[4], ctx)).toBe(OTHER_PLAN_LINES);
+  });
+  it('without context the stored stage is kept', () => {
+    expect(effectiveStage(rows[2], null)).toBe('Year 3');
+  });
+  it('a fragment title points at the row it refers to', () => {
+    const r = relatedRow(rows[5], ctx);
+    expect(r?.ref).toBe('C06');
+    expect(r?.title).toContain('bundle product');
+  });
+  it('summary no longer counts D07 under Year 3', () => {
+    const s = summarisePlans(rows, now)[0];
+    const y3 = s.stages.find((x) => x.stage === 'Year 3');
+    expect(y3?.total).toBe(1);
+    expect(s.stages.find((x) => x.stage === OTHER_PLAN_LINES)?.total).toBe(2);
+  });
+});

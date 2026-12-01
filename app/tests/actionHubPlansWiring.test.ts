@@ -7,14 +7,14 @@ const sidebar = readFileSync('src/components/workspace/WorkspaceSidebar.tsx', 'u
 describe('Action Hub plans wiring', () => {
   it('uses the plan helpers for the filter, the strip, the title meta and the Source column', () => {
     expect(page).toContain("from '../../lib/actions/actionPlans'");
-    expect(page).toContain('matchesPlanFilter(a as any, planFilter)');
+    expect(page).toContain('matchesPlanFilter(a as any, planFilter, planCtx)');
     expect(page).toContain('summarisePlans(');
     expect(page).toContain('sourceLabel(row as any)');
     expect(page).not.toContain("<td>{row.source_type || 'Meeting'}</td>");
   });
 
   it('plan filter is part of the displayed list dependencies', () => {
-    expect(page).toMatch(/todayStr, planFilter\]\)/);
+    expect(page).toMatch(/todayStr, planFilter, planCtx\]\)/);
   });
 
   it('keeps the shared bucket function for counts', () => {

@@ -24,7 +24,7 @@ import {
 } from '../../lib/actions/types';
 import { approveCandidate, dismissCandidate, fetchCandidates } from '../../lib/actions/actionCandidates';
 import { calculateActionBuckets, getActionBucket } from '../../lib/actions/actionBuckets';
-import { parsePlanFields, sourceLabel, isUnclearTitle, summarisePlans, matchesPlanFilter } from '../../lib/actions/actionPlans';
+import { parsePlanFields, sourceLabel, isUnclearTitle, summarisePlans, matchesPlanFilter, buildPlanContext, effectiveStage, relatedRow } from '../../lib/actions/actionPlans';
 import { melbourneToday, effectiveStatus } from '../../lib/intel/actionStatus';
 import {
   parseActionRegisterCsv,
@@ -728,6 +728,8 @@ export const ActionHubPage: React.FC = () => {
   };
 
   // Filtered rows for grid
+  const planCtx = useMemo(() => buildPlanContext(actions as any), [actions]);
+
   const displayedActions = useMemo(() => {
     let list = actions;
 
@@ -773,7 +775,7 @@ export const ActionHubPage: React.FC = () => {
 
     // Plan and stage filter
     if (planFilter) {
-      list = list.filter((a) => matchesPlanFilter(a as any, planFilter));
+      list = list.filter((a) => matchesPlanFilter(a as any, planFilter, planCtx));
     }
 
     // Search query filter
@@ -789,7 +791,7 @@ export const ActionHubPage: React.FC = () => {
     }
 
     return list;
-  }, [actions, scope, user?.id, activeTab, searchQuery, now, todayStr, planFilter]);
+  }, [actions, scope, user?.id, activeTab, searchQuery, now, todayStr, planFilter, planCtx]);
 
   const planSummaries = useMemo(() => {
     const visible = scope === 'my' && user?.id ? actions.filter((a) => a.user_id === user.id || a.assigned_user_id === user.id) : actions;
@@ -1607,11 +1609,14 @@ export const ActionHubPage: React.FC = () => {
                       {(() => {
                         const pf = parsePlanFields(row as any);
                         const unclear = isUnclearTitle(row.action_title);
-                        if (!pf.ref && !pf.stage && !pf.doneWhen && !unclear) return null;
+                        const stageShown = effectiveStage(row as any, planCtx);
+                        const rel = relatedRow(row as any, planCtx);
+                        if (!pf.ref && !stageShown && !pf.doneWhen && !unclear) return null;
                         return (
                           <div className="ach-task-meta">
                             {pf.ref && <code>{pf.ref}</code>}
-                            {pf.stage && <span>{pf.stage.split(':')[0]}</span>}
+                            {stageShown && <span>{stageShown.split(':')[0]}</span>}
+                            {rel && <span title={rel.title}>Refers to {rel.ref}: {rel.title.length > 60 ? rel.title.slice(0, 57) + '...' : rel.title}</span>}
                             {pf.doneWhen && <span title="The test for done">Done when: {pf.doneWhen}</span>}
                             {unclear && row.source_type === 'imported_document' && (
                               <span className="ach-unclear" title="This title may not make sense on its own. Edit it so a stranger could act on it.">Needs a clearer title</span>

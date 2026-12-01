@@ -105,7 +105,80 @@ export function isUnclearTitle(title: string): boolean {
   return false;
 }
 
+/**
+ * The stored stage of some imported rows is wrong because the extractor
+ * carried the last stage heading into later tables. The reference letter is
+ * the reliable signal: every row D01 to D08 belongs to the same stage. So for
+ * each plan, each letter takes the stage most of its rows already carry, and
+ * rows with no reference at all are grouped as "Other plan lines".
+ * Display only. Nothing is written back.
+ */
+export const OTHER_PLAN_LINES = 'Other plan lines (no ID)';
+
+export interface PlanContext {
+  letterStage: Map<string, string>; // planKey|letter -> stage
+  hasRefs: Set<string>; // planKeys whose rows carry reference codes
+  titleByRef: Map<string, string>; // planKey|ref -> title
+}
+
+export function buildPlanContext(rows: PlanActionLike[]): PlanContext {
+  const votes = new Map<string, Map<string, number>>();
+  const hasRefs = new Set<string>();
+  const titleByRef = new Map<string, string>();
+  for (const row of rows) {
+    const f = parsePlanFields(row);
+    if (!f.planKey || !f.ref) continue;
+    hasRefs.add(f.planKey);
+    titleByRef.set(`${f.planKey}|${f.ref}`, row.action_title);
+    if (!f.stage) continue;
+    const k = `${f.planKey}|${f.ref[0]}`;
+    const m = votes.get(k) || new Map<string, number>();
+    m.set(f.stage, (m.get(f.stage) || 0) + 1);
+    votes.set(k, m);
+  }
+  const letterStage = new Map<string, string>();
+  for (const [k, m] of votes) {
+    let best = '';
+    let n = 0;
+    for (const [st, c] of m) {
+      if (c > n) {
+        best = st;
+        n = c;
+      }
+    }
+    if (best) letterStage.set(k, best);
+  }
+  return { letterStage, hasRefs, titleByRef };
+}
+
+/** The stage to show for a row, corrected by reference letter where possible. */
+export function effectiveStage(row: PlanActionLike, ctx?: PlanContext | null): string | null {
+  const f = parsePlanFields(row);
+  if (!f.planKey) return f.stage;
+  if (!ctx) return f.stage;
+  if (f.ref) return ctx.letterStage.get(`${f.planKey}|${f.ref[0]}`) || f.stage;
+  if (ctx.hasRefs.has(f.planKey)) return OTHER_PLAN_LINES;
+  return f.stage;
+}
+
+/**
+ * A fragment title ending "(A20)" points at another row. Returns that row's
+ * ref and title so the Hub can say what the fragment refers to.
+ */
+export function relatedRow(
+  row: PlanActionLike,
+  ctx?: PlanContext | null
+): { ref: string; title: string } | null {
+  const m = (row.action_title || '').trim().match(/\(([A-Z]\d{2})\)\s*\.?$/);
+  if (!m || !ctx) return null;
+  const f = parsePlanFields(row);
+  if (!f.planKey) return null;
+  const title = ctx.titleByRef.get(`${f.planKey}|${m[1]}`);
+  return title ? { ref: m[1], title } : null;
+}
+
 export function summarisePlans(rows: PlanActionLike[], now: Date = new Date()): PlanSummary[] {
+  const ctx = buildPlanContext(rows);
   const plans = new Map<string, PlanSummary>();
   const stageIndex = new Map<string, Map<string, PlanStageSummary>>();
   const stageOrder = new Map<string, string[]>();
@@ -136,7 +209,7 @@ export function summarisePlans(rows: PlanActionLike[], now: Date = new Date()): 
     if (bucket === 'Due today') p.dueToday += 1;
     if (!row.due_date && bucket !== 'Completed') p.unscheduled += 1;
 
-    const stageName = f.stage || 'No stage stated';
+    const stageName = effectiveStage(row, ctx) || 'No stage stated';
     const sIdx = stageIndex.get(f.planKey)!;
     let s = sIdx.get(stageName);
     if (!s) {
@@ -160,11 +233,12 @@ export function summarisePlans(rows: PlanActionLike[], now: Date = new Date()): 
 
 export function matchesPlanFilter(
   row: PlanActionLike,
-  filter: { planKey: string; stage?: string | null } | null
+  filter: { planKey: string; stage?: string | null } | null,
+  ctx?: PlanContext | null
 ): boolean {
   if (!filter) return true;
   const f = parsePlanFields(row);
   if (f.planKey !== filter.planKey) return false;
-  if (filter.stage && (f.stage || 'No stage stated') !== filter.stage) return false;
+  if (filter.stage && (effectiveStage(row, ctx) || 'No stage stated') !== filter.stage) return false;
   return true;
 }
