@@ -759,6 +759,13 @@ export function mountMeetingStudio(root, opts = {}) {
     const m = S.model;
     return { m, D: m.decisions.filter(keep), Ac: m.actions.filter(keep), R: m.risks.filter(keep), Q: m.openItems.filter(keep) };
   }
+  function consentHtml(m) {
+    const c = m && m.consent;
+    if (!c || !c.asked_by) return '<div class="d-lead">Recording consent</div><p class="d-intro">No recording consent request was found in this source.</p>';
+    const note = c.note ? ` ${esc(c.note)}.` : '';
+    const quote = c.source_quote ? `<span class="cite">“${esc(c.source_quote)}”</span>` : '';
+    return `<div class="d-lead">Recording consent</div><div class="people"><div><b>Asked by ${esc(c.asked_by)}</b><span>${c.answered_by ? `Answered by ${esc(c.answered_by)}.` : 'No answer recorded.'}${note}</span>${quote}</div></div>`;
+  }
   const citeShort = (e) => (e ? `${e.sourceId} · line ${e.line}${e.timestamp ? ` · ${e.timestamp}` : ''}${e.speaker ? ` · ${e.speaker}` : ''}` : '');
   function coverHtml(kind) {
     const m = S.model;
@@ -867,12 +874,14 @@ export function mountMeetingStudio(root, opts = {}) {
     b.push({ html: H(3, 'Risks', 'Exposures raised in the meeting, with the response on record. Ratings are indicative.', 'risks') + `<div class="risk-wrap">${heatmap(R)}<div class="risk-sum"><div><b>${high}</b>rated high</div><div><b>${med}</b>rated medium</div><div><b>${R.filter((r) => !r.mitigation).length}</b>without a response on record</div><div><b>${R.filter((r) => r.mitigation && /owner not named/.test(r.mitigation)).length}</b>with a response that has no owner</div></div></div>`, keepNext: true });
     b.push({ type: 'table', label: 'Risks', pre: '', head: '<tr><th style="width:10mm">ID</th><th>Risk</th><th style="width:22mm">Rating</th><th style="width:52mm">Response on record</th></tr>', rows: R.map((r) => `<tr><td class="idc">${r.id}</td><td><span class="main">${esc(CE.riskHeadline(r.risk))}</span><span class="cite">${r.evidence[0].speaker ? 'Raised by ' : 'From '}${esc(citeShort(r.evidence[0]))}</span></td><td><span class="pill ${r.rating}">${ratingLabel(r.rating)}</span><span class="cite">L${r.likelihood} × C${r.consequence}</span></td><td>${r.mitigation ? esc(r.mitigation) : '<span class="miss">None stated</span>'}</td></tr>`), empty: 'No risks were raised.' });
     b.push({ type: 'table', label: 'Open items', pre: H(4, 'Open items and approvals', 'What the meeting did not settle. These seed the next agenda.', 'open'), head: '<tr><th style="width:10mm">ID</th><th>Item</th><th style="width:28mm">Type</th><th style="width:27mm">Raised by</th></tr>', rows: Q.map((q) => `<tr><td class="idc">${q.id}</td><td><span class="main">${esc(q.question)}</span><span class="cite">${esc(citeShort(q.evidence[0]))}</span></td><td><span class="pill ${q.kind === 'approval' ? 'cd' : 'ag'}">${q.kind === 'approval' ? 'Approval' : q.kind === 'deferred' ? 'Parked' : 'Unresolved'}</span></td><td>${esc(q.raisedBy || '')}</td></tr>`), empty: 'Nothing was left open.' });
+    const stvItems = (m.statements_to_verify || []);
+    if (stvItems.length) b.push({ type: 'table', label: 'Statements to verify', pre: H('4a', 'Statements to verify', 'Claims or figures in the meeting that were not backed by a source. Check them before relying on them.', 'verify'), head: '<tr><th style="width:10mm">ID</th><th>Statement</th><th style="width:34mm">Said by</th></tr>', rows: stvItems.map((x, i) => `<tr><td class="idc">V${String(i + 1).padStart(2, '0')}</td><td><span class="main">${esc(x.statement)}</span>${x.why_check ? `<span class="cite">${esc(x.why_check)}</span>` : ''}</td><td>${esc(x.said_by || 'Not recorded')}</td></tr>`), empty: '' });
     const recs = m.recommendations;
     b.push({ html: H(5, 'Recommended next steps', 'Derived only from gaps in this record: missing owners, dates, approvals and responses. Concludo proposes; the meeting owner decides.', 'recs'), keepNext: true });
     for (let i = 0; i < recs.length; i += 3) b.push({ html: `<div class="recs">${recs.slice(i, i + 3).map((r) => `<div class="rec"><span class="p ${r.priority}">${r.priority}</span><div><b>${esc(r.title)}</b><small>${esc(r.why)}</small></div></div>`).join('')}</div>` });
     if (!recs.length) b.push({ html: '<p class="d-intro">No gaps found. The record is complete.</p>' });
     b.push({ html: H(6, 'Record quality', 'How well the meeting produced a usable record. Meeting level only: no individual is scored.', 'quality') + `<div class="two"><div><div class="d-lead">Measured from the record</div><div class="hl">${m.health.dimensions.map((h) => `<div class="hl-row"><span>${esc(h.name)}</span><span class="trk"><i style="width:${h.score ?? 0}%"></i></span><span class="v">${h.score === null ? 'n/a' : h.score}</span><small>${esc(h.basis)}</small></div>`).join('')}</div><p class="hm-note">Not scored from a transcript alone: ${esc(m.health.notScored.join(', ').toLowerCase())}.</p></div>
-      <div><div class="d-lead">Attendance</div><div class="people">${m.participants.map((p) => `<div><b>${esc(p.name)}</b><span>${esc(p.role || '')}${p.present ? '' : ', apology'}</span></div>`).join('')}</div><div class="d-lead">Sources</div><div class="people">${m.sources.map((s) => `<div><b>${s.id} · ${esc(s.name)}</b><span>${s.words.toLocaleString()} words</span></div>`).join('')}</div></div></div>` });
+      <div><div class="d-lead">Attendance</div><div class="people">${m.participants.map((p) => `<div><b>${esc(p.name)}</b><span>${esc(p.role || '')}${p.present ? '' : ', apology'}</span></div>`).join('')}</div>${consentHtml(m)}<div class="d-lead">Sources</div><div class="people">${m.sources.map((s) => `<div><b>${s.id} · ${esc(s.name)}</b><span>${s.words.toLocaleString()} words</span></div>`).join('')}</div></div></div>` });
     const ev = evidenceTable(d);
     ev.label = 'Evidence appendix';
     ev.pre = H('A', 'Evidence appendix', 'Every item above, traced to the line it came from.', 'evidence');
