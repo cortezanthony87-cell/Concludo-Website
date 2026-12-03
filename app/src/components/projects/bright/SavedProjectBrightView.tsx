@@ -35,6 +35,8 @@ import { ProjectSourceItem, parseProjectSources } from '../../../lib/intelligenc
 import { computeProjectEvolution, ProjectEvolutionMetrics } from '../../../lib/intelligence/projectEvolution';
 import { calculateActionBuckets, ActionBucketCounts } from '../../../lib/actions/actionBuckets';
 import { fetchCandidates, approveCandidate, dismissCandidate } from '../../../lib/actions/actionCandidates';
+import { saveAction } from '../../../lib/actions/actionClient';
+import { buildActionFromDecision, DECISION_SOURCE_TYPE } from '../../../lib/actions/decisionToAction';
 import { ProjectFilesSection } from '../ProjectFilesSection';
 import { OutputDocumentRenderer } from '../../OutputDocumentRenderer';
 import { generateMeetingPdf } from '../../../lib/reporting/meetingPdfGenerator';
@@ -117,6 +119,53 @@ export const SavedProjectBrightView: React.FC<SavedProjectBrightViewProps> = ({
 }) => {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+
+  // Decisions already in the Action Hub (by decision id), and per-decision save state
+  const [hubDecisionIds, setHubDecisionIds] = useState<Set<string>>(new Set());
+  const [decisionSaving, setDecisionSaving] = useState<string | null>(null);
+  const [decisionError, setDecisionError] = useState<{ id: string; message: string } | null>(null);
+
+  const decisionIdsKey = decisions.map((d) => d.id).join(',');
+  useEffect(() => {
+    let cancelled = false;
+    const ids = decisionIdsKey ? decisionIdsKey.split(',') : [];
+    if (ids.length === 0) { setHubDecisionIds(new Set()); return; }
+    (async () => {
+      const { data } = await supabase
+        .from('action_tracker')
+        .select('source_id')
+        .eq('source_type', DECISION_SOURCE_TYPE)
+        .in('source_id', ids)
+        .is('deleted_at', null);
+      if (!cancelled) setHubDecisionIds(new Set((data || []).map((r: any) => String(r.source_id))));
+    })();
+    return () => { cancelled = true; };
+  }, [supabase, decisionIdsKey]);
+
+  const saveDecisionToHub = useCallback(async (dec: DecisionRecord) => {
+    if (decisionSaving || hubDecisionIds.has(dec.id)) return;
+    setDecisionSaving(dec.id);
+    setDecisionError(null);
+    try {
+      const { data: existing } = await supabase
+        .from('action_tracker')
+        .select('id')
+        .eq('source_type', DECISION_SOURCE_TYPE)
+        .eq('source_id', dec.id)
+        .is('deleted_at', null)
+        .limit(1);
+      if (!existing || existing.length === 0) {
+        const res = await saveAction(supabase, buildActionFromDecision(dec, project.id));
+        if (res.error) throw res.error;
+      }
+      setHubDecisionIds((prev) => new Set(prev).add(dec.id));
+      await onRefreshData();
+    } catch (e: any) {
+      setDecisionError({ id: dec.id, message: e?.message || 'Could not save to the Action Hub.' });
+    } finally {
+      setDecisionSaving(null);
+    }
+  }, [supabase, project.id, decisionSaving, hubDecisionIds, onRefreshData]);
 
   // Tab management via ?tab= query param
   const activeTab = (searchParams.get('tab') || 'overview').toLowerCase();
@@ -1372,6 +1421,29 @@ export const SavedProjectBrightView: React.FC<SavedProjectBrightViewProps> = ({
                         <div style={{ fontSize: '13px' }}>{dec.decision_reasoning}</div>
                       </>
                     )}
+                    <div style={{ marginTop: '10px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                      {hubDecisionIds.has(dec.id) ? (
+                        <>
+                          <span className="sp-pill sp-pill-completed" data-testid="decision-in-hub">
+                            <CheckCircle2 size={12} /> In Action Hub
+                          </span>
+                          <Link to="/work/actions" className="sp-note">Open Action Hub</Link>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          className="sp-btn2"
+                          data-testid="decision-save-to-hub"
+                          disabled={decisionSaving === dec.id}
+                          onClick={() => saveDecisionToHub(dec)}
+                        >
+                          {decisionSaving === dec.id ? 'Saving...' : 'Save into Action Hub'}
+                        </button>
+                      )}
+                      {decisionError?.id === dec.id && (
+                        <span className="sp-note" role="alert" style={{ color: '#B42318' }}>{decisionError.message}</span>
+                      )}
+                    </div>
                   </div>
                 ))
               )}
