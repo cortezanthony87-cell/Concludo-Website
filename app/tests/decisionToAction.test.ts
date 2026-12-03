@@ -33,6 +33,7 @@ describe('decision to action', () => {
     const src = readFileSync('src/components/projects/bright/SavedProjectBrightView.tsx', 'utf8');
     expect(src).toContain('Save into Action Hub');
     expect(src).toContain('In Action Hub');
+    expect(src).toMatch(/className="sp-btn"\s+data-testid="decision-save-to-hub"/);
     expect(src).toContain("eq('source_id', dec.id)");
   });
 });

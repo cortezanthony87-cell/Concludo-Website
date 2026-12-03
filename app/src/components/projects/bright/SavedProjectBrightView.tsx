@@ -1432,7 +1432,7 @@ export const SavedProjectBrightView: React.FC<SavedProjectBrightViewProps> = ({
                       ) : (
                         <button
                           type="button"
-                          className="sp-btn2"
+                          className="sp-btn"
                           data-testid="decision-save-to-hub"
                           disabled={decisionSaving === dec.id}
                           onClick={() => saveDecisionToHub(dec)}
