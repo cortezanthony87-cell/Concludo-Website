@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'bun:test';
 import { readFileSync } from 'fs';
-import { buildActionFromDecision, agreedDateLabel } from '../src/lib/actions/decisionToAction';
+import { buildActionFromDecision, agreedDateLabel, isSectionLabelOwner } from '../src/lib/actions/decisionToAction';
 
 const dec: any = {
   id: 'd1', user_id: 'u', project_id: 'p1',
@@ -28,6 +28,12 @@ describe('decision to action', () => {
     expect(a.owner_name).toBeNull();
     expect(a.action_description!.startsWith('Agreed in a meeting.')).toBe(true);
     expect(agreedDateLabel('bad')).toBeNull();
+  });
+  it('leaves section-heading owners blank but keeps real names', () => {
+    expect(buildActionFromDecision({ ...dec, decision_owner: '15. Plan of Attack' }).owner_name).toBeNull();
+    expect(buildActionFromDecision({ ...dec, decision_owner: '3) Launch' }).owner_name).toBeNull();
+    expect(buildActionFromDecision({ ...dec, decision_owner: 'Anthony' }).owner_name).toBe('Anthony');
+    expect(isSectionLabelOwner('Sam')).toBe(false);
   });
   it('is wired into the decision card with a duplicate check', () => {
     const src = readFileSync('src/components/projects/bright/SavedProjectBrightView.tsx', 'utf8');

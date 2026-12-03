@@ -28,11 +28,21 @@ function trimTo(text: string, max: number): string {
   return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}...`;
 }
 
+/**
+ * Imported plan decisions carry a section heading such as "15. Plan of Attack"
+ * as their owner. That is a label, not a person, so it is left blank and the
+ * person assigns a real owner in the Hub.
+ */
+export function isSectionLabelOwner(owner: string): boolean {
+  return /^\s*\d+\s*[.)]/.test(owner);
+}
+
 export function buildActionFromDecision(dec: DecisionRecord, projectId?: string | null): CreateActionInput {
   const date = agreedDateLabel(dec.decision_date);
   const lead = date ? `Agreed ${date}.` : 'Agreed in a meeting.';
   const summary = dec.decision_summary ? ` ${trimTo(dec.decision_summary, SUMMARY_MAX)}` : '';
-  const owner = (dec.decision_owner || '').trim();
+  const rawOwner = (dec.decision_owner || '').trim();
+  const owner = isSectionLabelOwner(rawOwner) ? '' : rawOwner;
   return {
     project_id: projectId ?? dec.project_id ?? null,
     action_title: trimTo(dec.decision_title || 'Agreed decision', 200),
