@@ -95,7 +95,9 @@ describe('Action Command Hub - Candidate Fingerprinting and Normalisation', () =
       },
       from: (table: string) => {
         tablesTouched.push(table);
+        const lookup: any = { select: () => lookup, is: () => lookup, eq: () => lookup, limit: async () => ({ data: [], error: null }) };
         return {
+          ...lookup,
           insert: (data: any) => ({
             select: () => ({
               single: async () => ({ data: { id: 'act-99', ...data }, error: null }),
@@ -125,5 +127,24 @@ describe('Action Command Hub - Candidate Fingerprinting and Normalisation', () =
     expect(tablesTouched).toContain('action_candidates');
     expect(tablesTouched).toContain('action_approval_events');
     expect(tablesTouched).toContain('action_audit_events');
+  });
+  it('blocks approval when the same action (project, title, date) is already in the Hub', async () => {
+    let inserted = false;
+    const lookup: any = {
+      select: () => lookup, is: () => lookup, eq: () => lookup,
+      limit: async () => ({ data: [{ id: 'existing-1', action_title: 'review q4 financials.', due_date: '2026-11-10' }], error: null }),
+    };
+    const mockSupabase: any = {
+      auth: { getUser: async () => ({ data: { user: { id: 'user-456' } } }) },
+      from: () => ({ ...lookup, insert: () => { inserted = true; return { select: () => ({ single: async () => ({ data: null, error: null }) }) }; } }),
+    };
+    const res = await approveCandidate(mockSupabase, {
+      id: 'cand-2', title: 'Review Q4 financials', project_id: 'p1', proposed_due: '2026-11-10',
+      source_type: 'meeting_output', source_id: 'out-2',
+    });
+    expect(res.action).toBeNull();
+    expect(res.error.code).toBe('duplicate');
+    expect(res.error.message).toBe('This has already been saved into the Action Hub.');
+    expect(inserted).toBe(false);
   });
 });

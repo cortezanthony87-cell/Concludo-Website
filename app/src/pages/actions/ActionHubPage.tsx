@@ -2242,11 +2242,21 @@ export const ActionHubPage: React.FC = () => {
                   setShowReviewPanel(false);
                   return;
                 }
+                let savedCount = 0;
+                const alreadyIn: string[] = [];
                 for (const c of toSave) {
-                  await approveCandidate(supabase, c.rawCandidate || c);
+                  const res = await approveCandidate(supabase, c.rawCandidate || c);
+                  if (res?.error?.code === 'duplicate') alreadyIn.push(c.title || 'Untitled');
+                  else if (!res?.error) savedCount += 1;
                 }
                 setShowReviewPanel(false);
                 await Promise.all([loadActions(), loadCandidates()]);
+                if (alreadyIn.length > 0) {
+                  const shown = alreadyIn.slice(0, 2).join('; ') + (alreadyIn.length > 2 ? ` and ${alreadyIn.length - 2} more` : '');
+                  showToast(
+                    `${savedCount > 0 ? `${savedCount} saved. ` : ''}Already in the Action Hub, not saved again: ${shown}`
+                  );
+                }
               }}
             >
               Save selected actions

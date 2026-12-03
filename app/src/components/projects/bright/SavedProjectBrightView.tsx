@@ -37,6 +37,7 @@ import { calculateActionBuckets, ActionBucketCounts } from '../../../lib/actions
 import { fetchCandidates, approveCandidate, dismissCandidate } from '../../../lib/actions/actionCandidates';
 import { saveAction } from '../../../lib/actions/actionClient';
 import { buildActionFromDecision, DECISION_SOURCE_TYPE } from '../../../lib/actions/decisionToAction';
+import { findDuplicateAction, normaliseTitle } from '../../../lib/actions/duplicateGuard';
 import { ProjectFilesSection } from '../ProjectFilesSection';
 import { OutputDocumentRenderer } from '../../OutputDocumentRenderer';
 import { generateMeetingPdf } from '../../../lib/reporting/meetingPdfGenerator';
@@ -126,6 +127,9 @@ export const SavedProjectBrightView: React.FC<SavedProjectBrightViewProps> = ({
   const [decisionError, setDecisionError] = useState<{ id: string; message: string } | null>(null);
 
   const decisionIdsKey = decisions.map((d) => d.id).join(',');
+  const decisionsRef = React.useRef<DecisionRecord[]>(decisions);
+  decisionsRef.current = decisions;
+  const [hubRefreshKey, setHubRefreshKey] = useState(0);
   useEffect(() => {
     let cancelled = false;
     const ids = decisionIdsKey ? decisionIdsKey.split(',') : [];
@@ -133,32 +137,40 @@ export const SavedProjectBrightView: React.FC<SavedProjectBrightViewProps> = ({
     (async () => {
       const { data } = await supabase
         .from('action_tracker')
-        .select('source_id')
-        .eq('source_type', DECISION_SOURCE_TYPE)
-        .in('source_id', ids)
-        .is('deleted_at', null);
-      if (!cancelled) setHubDecisionIds(new Set((data || []).map((r: any) => String(r.source_id))));
+        .select('action_title, source_id, source_type, due_date')
+        .eq('project_id', project.id)
+        .is('deleted_at', null)
+        .limit(2000);
+      if (cancelled) return;
+      const rows = (data || []) as any[];
+      const savedIds = new Set(rows.filter((r) => r.source_type === DECISION_SOURCE_TYPE).map((r) => String(r.source_id)));
+      const undatedTitles = new Set(rows.filter((r) => !r.due_date).map((r) => normaliseTitle(r.action_title)));
+      // A decision counts as saved if its own id is in the Hub, or the project already has
+      // an undated action with the same title (the plan was imported more than once).
+      setHubDecisionIds(new Set(
+        decisionsRef.current.filter((d) => savedIds.has(d.id) || undatedTitles.has(normaliseTitle(d.decision_title))).map((d) => d.id)
+      ));
     })();
     return () => { cancelled = true; };
-  }, [supabase, decisionIdsKey]);
+  }, [supabase, project.id, decisionIdsKey, hubRefreshKey]);
 
   const saveDecisionToHub = useCallback(async (dec: DecisionRecord) => {
     if (decisionSaving || hubDecisionIds.has(dec.id)) return;
     setDecisionSaving(dec.id);
     setDecisionError(null);
     try {
-      const { data: existing } = await supabase
-        .from('action_tracker')
-        .select('id')
-        .eq('source_type', DECISION_SOURCE_TYPE)
-        .eq('source_id', dec.id)
-        .is('deleted_at', null)
-        .limit(1);
-      if (!existing || existing.length === 0) {
-        const res = await saveAction(supabase, buildActionFromDecision(dec, project.id));
+      const input = buildActionFromDecision(dec, project.id);
+      const dup = await findDuplicateAction(supabase, {
+        project_id: input.project_id,
+        title: input.action_title,
+        due_date: input.due_date,
+      });
+      if (!dup) {
+        const res = await saveAction(supabase, input);
         if (res.error) throw res.error;
       }
       setHubDecisionIds((prev) => new Set(prev).add(dec.id));
+      setHubRefreshKey((k) => k + 1);
       await onRefreshData();
     } catch (e: any) {
       setDecisionError({ id: dec.id, message: e?.message || 'Could not save to the Action Hub.' });
@@ -299,9 +311,12 @@ export const SavedProjectBrightView: React.FC<SavedProjectBrightViewProps> = ({
   const handleApproveCandidate = async (candidateId: string) => {
     setCandidateActionLoading(candidateId);
     try {
-      const res = await approveCandidate(supabase, candidateId);
+      const cand = candidates.find((c: any) => c.id === candidateId) || { id: candidateId };
+      const res = await approveCandidate(supabase, cand);
       if (res.error) {
-        alert(`Approval error: ${res.error.message || res.error}`);
+        alert(res.error.code === 'duplicate'
+          ? res.error.message
+          : `Approval error: ${res.error.message || res.error}`);
       } else {
         await Promise.all([loadCandidates(), onRefreshData()]);
       }

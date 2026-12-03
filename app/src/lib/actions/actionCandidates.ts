@@ -80,6 +80,7 @@ function sha256(ascii: string): string {
 }
 import type { ActionRecord, CreateActionInput } from './types';
 import { saveAction } from './actionClient';
+import { findDuplicateAction, DUPLICATE_MESSAGE } from './duplicateGuard';
 
 export interface ActionCandidateInput {
   workspace_id?: string | null;
@@ -227,6 +228,19 @@ export async function approveCandidate(
     approved_by: userId,
     approved_at: new Date().toISOString(),
   };
+
+  // Stop here if this action is already in the Hub (same project, title and date).
+  const dup = await findDuplicateAction(supabase, {
+    project_id: actionPayload.project_id,
+    title: actionPayload.action_title,
+    due_date: actionPayload.due_date,
+  });
+  if (dup) {
+    const err: any = new Error(DUPLICATE_MESSAGE);
+    err.code = 'duplicate';
+    err.duplicateOf = dup.id;
+    return { action: null, error: err };
+  }
 
   const { data: action, error: actError } = await saveAction(supabase, actionPayload);
   if (actError || !action) {
