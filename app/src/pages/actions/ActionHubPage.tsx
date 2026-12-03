@@ -43,6 +43,7 @@ import {
   DocumentAgentRunResult,
 } from '../../lib/actions/documentActionAgent';
 import { createCalendarItem } from '../../lib/calendar/calendarClient';
+import { groupCandidates, recentlyAdded } from '../../lib/actions/candidateGroups';
 import '../../styles/action-hub.css';
 
 interface CandidateSuggestion {
@@ -57,6 +58,11 @@ interface CandidateSuggestion {
   quote: string;
   isDuplicate?: boolean;
   rawCandidate?: any;
+  sourceKey: string;
+  meetingTitle?: string | null;
+  meetingDate?: string | null;
+  projectTitle?: string | null;
+  createdAt?: string | null;
 }
 
 export const ActionHubPage: React.FC = () => {
@@ -80,6 +86,7 @@ export const ActionHubPage: React.FC = () => {
   const [activeSummaryFilter, setActiveSummaryFilter] = useState<SummaryFilterKey>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [planFilter, setPlanFilter] = useState<{ planKey: string; stage?: string | null } | null>(null);
+  const [recentOnly, setRecentOnly] = useState(false);
 
   // Modals & Drawers
   const [showReviewPanel, setShowReviewPanel] = useState(false);
@@ -334,8 +341,28 @@ export const ActionHubPage: React.FC = () => {
     try {
       const { data, error: cErr } = await fetchCandidates(supabase);
       if (!cErr && Array.isArray(data) && data.length > 0) {
+        // Look up which meeting and project each suggestion came from.
+        const outputIds = Array.from(new Set(data.map((c: any) => c.source_id).filter(Boolean)));
+        const projectIds = Array.from(new Set(data.map((c: any) => c.project_id).filter(Boolean)));
+        const metaById: Record<string, any> = {};
+        const projectById: Record<string, string> = {};
+        try {
+          if (outputIds.length > 0) {
+            const { data: outs } = await supabase.from('outputs').select('id, meta:json_content->meta').in('id', outputIds as string[]);
+            (outs || []).forEach((o: any) => { metaById[o.id] = o.meta || {}; });
+          }
+          if (projectIds.length > 0) {
+            const { data: projs } = await supabase.from('projects').select('id, title').in('id', projectIds as string[]);
+            (projs || []).forEach((pr: any) => { projectById[pr.id] = pr.title; });
+          }
+        } catch { /* labels are a convenience; the suggestions still load */ }
         setCandidates(
           data.map((c: any) => ({
+            sourceKey: c.source_id || `${c.source_type || 'source'}:${String(c.created_at || '').slice(0, 13)}`,
+            meetingTitle: metaById[c.source_id]?.title || null,
+            meetingDate: metaById[c.source_id]?.meetingDate || null,
+            projectTitle: projectById[c.project_id] || null,
+            createdAt: c.created_at || null,
             id: c.id,
             title: c.title || 'Untitled task',
             ownerLabel: c.proposed_owner_label || 'unassigned',
@@ -343,7 +370,7 @@ export const ActionHubPage: React.FC = () => {
             priority: c.proposed_priority || 'medium',
             dueText: c.proposed_due || 'none found',
             dueBasis: c.due_basis || 'none',
-            project: 'General',
+            project: projectById[c.project_id] || 'General',
             quote: c.source_excerpt || '',
             isDuplicate: !!c.duplicate_of_action_id,
             rawCandidate: c,
@@ -778,6 +805,11 @@ export const ActionHubPage: React.FC = () => {
       list = list.filter((a) => matchesPlanFilter(a as any, planFilter, planCtx));
     }
 
+    // Recently added: last 7 days, newest first
+    if (recentOnly) {
+      list = recentlyAdded(list as any, now, 7) as any;
+    }
+
     // Search query filter
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -791,7 +823,7 @@ export const ActionHubPage: React.FC = () => {
     }
 
     return list;
-  }, [actions, scope, user?.id, activeTab, searchQuery, now, todayStr, planFilter, planCtx]);
+  }, [actions, scope, user?.id, activeTab, searchQuery, now, todayStr, planFilter, planCtx, recentOnly]);
 
   const planSummaries = useMemo(() => {
     const visible = scope === 'my' && user?.id ? actions.filter((a) => a.user_id === user.id || a.assigned_user_id === user.id) : actions;
@@ -1262,6 +1294,20 @@ export const ActionHubPage: React.FC = () => {
         </div>
       </div>
       )}
+
+      {/* Recently added */}
+      <div className="ach-recent" style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', margin: '8px 0' }}>
+        <button
+          type="button"
+          className={recentOnly ? 'ach-btn-primary' : 'ach-btn-secondary'}
+          aria-pressed={recentOnly}
+          data-testid="recently-added-toggle"
+          onClick={() => setRecentOnly((v) => !v)}
+        >
+          Recently added (last 7 days): {recentlyAdded(actions as any, now, 7).length}
+        </button>
+        {recentOnly && <span className="ach-note">Showing only actions added in the last 7 days, newest first.</span>}
+      </div>
 
       {/* Plans strip */}
       {planSummaries.length > 0 && (
@@ -2189,10 +2235,32 @@ export const ActionHubPage: React.FC = () => {
             </button>
           </div>
           <div className="ach-note" style={{ marginTop: '4px' }}>
-            From: Client check-in meeting. Rule-based drafting, may miss or misread items. Nothing is saved until you press Save. None selected by default.
+            Rule-based drafting, may miss or misread items. Suggestions are grouped by the meeting they came from, newest first. Nothing is saved until you press Save. None selected by default.
           </div>
 
-          {candidates.map((c) => (
+          {groupCandidates(candidates).map((g) => {
+            const allOn = g.items.every((c) => !!selectedCandidateIds[c.id]);
+            return (
+              <section key={g.key} aria-label={`Suggestions from ${g.title}`} style={{ marginTop: '14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                  <div>
+                    <h3 className="ach-heading" style={{ fontSize: '15px', margin: 0 }}>{g.title} ({g.items.length})</h3>
+                    {g.subtitle && <div className="ach-note">{g.subtitle}</div>}
+                  </div>
+                  <button
+                    type="button"
+                    className="ach-btn-secondary"
+                    style={{ padding: '4px 8px', fontSize: '12px', whiteSpace: 'nowrap' }}
+                    onClick={() => {
+                      const next = { ...selectedCandidateIds };
+                      g.items.forEach((c) => { next[c.id] = !allOn; });
+                      setSelectedCandidateIds(next);
+                    }}
+                  >
+                    {allOn ? 'Clear this meeting' : 'Select this meeting'}
+                  </button>
+                </div>
+                {g.items.map((c) => (
             <div className={`ach-row-card ${c.isDuplicate || c.ownerBasis === 'unresolved' ? 'warn' : ''}`} key={c.id}>
               <label style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <input
@@ -2231,7 +2299,10 @@ export const ActionHubPage: React.FC = () => {
                 </div>
               )}
             </div>
-          ))}
+                ))}
+              </section>
+            );
+          })}
 
           <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
             <button
@@ -2250,12 +2321,15 @@ export const ActionHubPage: React.FC = () => {
                   else if (!res?.error) savedCount += 1;
                 }
                 setShowReviewPanel(false);
+                if (savedCount > 0) setRecentOnly(true);
                 await Promise.all([loadActions(), loadCandidates()]);
                 if (alreadyIn.length > 0) {
                   const shown = alreadyIn.slice(0, 2).join('; ') + (alreadyIn.length > 2 ? ` and ${alreadyIn.length - 2} more` : '');
                   showToast(
                     `${savedCount > 0 ? `${savedCount} saved. ` : ''}Already in the Action Hub, not saved again: ${shown}`
                   );
+                } else if (savedCount > 0) {
+                  showToast(`${savedCount} saved. Showing recently added actions, newest first.`);
                 }
               }}
             >

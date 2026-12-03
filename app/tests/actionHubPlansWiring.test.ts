@@ -14,7 +14,7 @@ describe('Action Hub plans wiring', () => {
   });
 
   it('plan filter is part of the displayed list dependencies', () => {
-    expect(page).toMatch(/todayStr, planFilter, planCtx\]\)/);
+    expect(page).toMatch(/todayStr, planFilter, planCtx, recentOnly\]\)/);
   });
 
   it('keeps the shared bucket function for counts', () => {
