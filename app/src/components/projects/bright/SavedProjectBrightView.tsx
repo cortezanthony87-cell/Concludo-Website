@@ -44,6 +44,7 @@ import { generateMeetingPdf } from '../../../lib/reporting/meetingPdfGenerator';
 import { renderConcludoReport } from '../../../lib/reporting/concludoReport';
 import { parseOutputToPayload } from '../../../lib/reporting/payloadFromOutput';
 import { toMarkdown } from '../../../lib/intelligence/meetingEngine';
+import { ProjectSharingSection } from '../../team/ProjectSharingSection';
 import './saved-project-bright.css';
 
 export interface SavedProjectBrightViewProps {
@@ -661,6 +662,14 @@ export const SavedProjectBrightView: React.FC<SavedProjectBrightViewProps> = ({
               <span>{idCopied ? 'Copied' : 'Copy'}</span>
             </button>
           </div>
+          <ProjectSharingSection
+            supabase={supabase}
+            projectId={project.id}
+            projectOwnerId={project.user_id}
+            ownershipType={project.ownership_type}
+            teamId={project.team_id}
+            onChanged={onRefreshData}
+          />
         </div>
 
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>

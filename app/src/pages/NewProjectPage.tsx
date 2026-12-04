@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { useAuth } from '../lib/auth/AuthContext';
@@ -7,6 +7,9 @@ import { parseUploadedFile } from '../lib/intelligence/fileParser';
 import { saveMeetingRecord } from '../lib/outputs/saveMeetingRecord';
 import { mountMeetingStudio } from '../features/meeting-output/studio';
 import { useFeatureAccess } from '../lib/permissions/usePermissions';
+import { fetchUserTeams } from '../lib/teams/teamClient';
+import { toShareableTeams, type ShareableTeam } from '../lib/teams/projectSharing';
+import { ShareWithTeamChoice } from '../components/team/ShareWithTeamChoice';
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import '../features/meeting-output/meeting-output.css';
@@ -21,6 +24,17 @@ export const NewProjectPage: React.FC = () => {
   const { supabase } = useAuth();
   const navigate = useNavigate();
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const [teams, setTeams] = useState<ShareableTeam[]>([]);
+  const [shareTeamId, setShareTeamId] = useState<string | null>(null);
+  const shareTeamRef = useRef<string | null>(null);
+  shareTeamRef.current = shareTeamId;
+
+  useEffect(() => {
+    if (!supabase) return;
+    let live = true;
+    fetchUserTeams(supabase).then((r) => { if (live) setTeams(toShareableTeams(r.data)); }).catch(() => {});
+    return () => { live = false; };
+  }, [supabase]);
   const { isAllowed: canDraftEmail } = useFeatureAccess('follow_up_email_draft');
   const { isAllowed: canExportDeck } = useFeatureAccess('deck_export');
   const { isAllowed: canUseModelDrafting } = useFeatureAccess('model_drafting');
@@ -70,7 +84,7 @@ export const NewProjectPage: React.FC = () => {
         const res = await fetchProjects(supabase);
         return (res.data || []).map((p) => ({ id: p.id, title: p.title, client: p.client_name ?? null }));
       },
-      onSave: (model, target, extras) => saveMeetingRecord(supabase, model, target, extras, { canDraftEmail }),
+      onSave: (model, target, extras) => saveMeetingRecord(supabase, model, target, extras, { canDraftEmail, teamId: shareTeamRef.current }),
       onSaved: (projectId) => navigate(`/projects/${projectId}`),
     });
     return unmount;
@@ -95,6 +109,7 @@ export const NewProjectPage: React.FC = () => {
           <span>Back to Projects</span>
         </Link>
       </div>
+      <ShareWithTeamChoice teams={teams} value={shareTeamId} onChange={setShareTeamId} />
       <div ref={hostRef} className="cmo-host" style={{ flex: 1 }} />
     </div>
   );

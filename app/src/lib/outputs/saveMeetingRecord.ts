@@ -27,7 +27,7 @@ export async function saveMeetingRecord(
   model: MeetingModel,
   target: SaveTarget,
   extras: SaveExtras,
-  options?: { canDraftEmail?: boolean }
+  options?: { canDraftEmail?: boolean; teamId?: string | null }
 ): Promise<{ projectId: string }> {
   const m = model;
   let projectId = target.projectId || '';
@@ -44,6 +44,7 @@ export async function saveMeetingRecord(
       meeting_date: m.meta?.meetingDate || null,
       transcript: transcript || null,
       notes: notes || null,
+      ...(options?.teamId ? { ownership_type: 'team' as const, team_id: options.teamId } : {}),
     });
     if (res.error || !res.data) throw new Error(res.error?.message || 'The project could not be created.');
     projectId = res.data.id;
