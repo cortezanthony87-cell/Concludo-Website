@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'bun:test';
+import { MemoryRouter } from 'react-router-dom';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { getDeleteMode, toDeleteRequestView, friendlyDeleteRequestError, requestProjectDelete, decideProjectDelete } from '../src/lib/projects/deleteRequests';
@@ -138,5 +139,29 @@ describe('store and bell count', () => {
     await s.decide('r1', true);
     expect(s.getAttentionCount()).toBe(0);
     s.syncUser(null, null);
+  });
+});
+
+import { ProjectsBrightView } from '../src/components/workspace/bright/ProjectsBrightView';
+describe('live Projects list dialog (bright view)', () => {
+  const base: any = {
+    projects: [{ id: 'p1', title: 'Board pack', ownership_type: 'team', team_id: 't1', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z', user_id: 'u1' }],
+    loading: false, loadError: null, workspaceScope: 'all', setWorkspaceScope: noop, userTeams: [], selectedTeamId: '', setSelectedTeamId: noop,
+    onRetry: noop, onDelete: async () => {}, deletingId: null, deleteError: null, setDeleteError: noop, deleteConfirmId: 'p1', setDeleteConfirmId: noop,
+    formatDate: (d: any) => String(d), formatTimestamp: (d: any) => String(d),
+  };
+  const html = (mode: any) => renderToStaticMarkup(<MemoryRouter><ProjectsBrightView {...base} deleteMode={mode} /></MemoryRouter>);
+  it('request mode asks to send the request, not to delete', () => {
+    const h = html('request');
+    expect(h).toContain('Do you want to delete this project?');
+    expect(h).toContain('Send request to owner');
+    expect(h).toContain('Only the team owner can delete it');
+    expect(h).not.toContain('will be moved to Recently deleted');
+  });
+  it('direct mode keeps the original wording', () => {
+    const h = html('direct');
+    expect(h).toContain('Delete this project?');
+    expect(h).toContain('will be moved to Recently deleted');
+    expect(h).not.toContain('Send request to owner');
   });
 });

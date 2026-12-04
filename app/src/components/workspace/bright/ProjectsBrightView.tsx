@@ -22,6 +22,10 @@ export interface ProjectsBrightViewProps {
   setDeleteConfirmId: (id: string | null) => void;
   formatDate: (dateStr: string | null) => string;
   formatTimestamp: (dateStr: string) => string;
+  /** 'request' when the person is not the team owner of the selected team project. */
+  deleteMode?: 'direct' | 'request';
+  deleteReason?: string;
+  setDeleteReason?: (v: string) => void;
 }
 
 export const ProjectsBrightView: React.FC<ProjectsBrightViewProps> = ({
@@ -42,6 +46,9 @@ export const ProjectsBrightView: React.FC<ProjectsBrightViewProps> = ({
   setDeleteConfirmId,
   formatDate,
   formatTimestamp,
+  deleteMode = 'direct',
+  deleteReason = '',
+  setDeleteReason,
 }) => {
   const projectToDelete = projects.find((p) => p.id === deleteConfirmId);
 
@@ -196,10 +203,27 @@ export const ProjectsBrightView: React.FC<ProjectsBrightViewProps> = ({
       {deleteConfirmId && (
         <div className="ws-modal-backdrop">
           <div className="ws-mb" role="dialog" aria-modal="true">
-            <h2>Delete this project?</h2>
-            <p>
-              &ldquo;{projectToDelete?.title || 'This project'}&rdquo; will be moved to Recently deleted. You can restore it for 30 days. After that it is permanently removed.
-            </p>
+            <h2>{deleteMode === 'request' ? 'Do you want to delete this project?' : 'Delete this project?'}</h2>
+            {deleteMode === 'request' ? (
+              <>
+                <p data-testid="delete-request-explainer">
+                  &ldquo;{projectToDelete?.title || 'This project'}&rdquo; is a team project. Only the team owner can delete it. We will send your request to the owner, and they can approve or reject it. The project stays exactly as it is until they decide.
+                </p>
+                <input
+                  data-testid="delete-request-reason"
+                  type="text"
+                  value={deleteReason}
+                  maxLength={300}
+                  onChange={(e) => setDeleteReason?.(e.target.value)}
+                  placeholder="Reason for the owner (optional)"
+                  style={{ width: '100%', boxSizing: 'border-box', padding: '10px 12px', borderRadius: '8px', border: '1px solid #D9DFE9', background: '#ffffff', color: '#16263F', marginBottom: '12px' }}
+                />
+              </>
+            ) : (
+              <p>
+                &ldquo;{projectToDelete?.title || 'This project'}&rdquo; will be moved to Recently deleted. You can restore it for 30 days. After that it is permanently removed.
+              </p>
+            )}
             {deleteError && (
               <div className="ws-note" style={{ color: 'var(--ws-red)', marginBottom: '12px' }}>
                 {deleteError}
@@ -223,7 +247,7 @@ export const ProjectsBrightView: React.FC<ProjectsBrightViewProps> = ({
                 onClick={() => onDelete(deleteConfirmId)}
                 className="ws-bdf"
               >
-                {deletingId !== null ? 'Deleting...' : 'Delete project'}
+                {deletingId !== null ? (deleteMode === 'request' ? 'Sending...' : 'Deleting...') : deleteMode === 'request' ? 'Send request to owner' : 'Delete project'}
               </button>
             </div>
           </div>

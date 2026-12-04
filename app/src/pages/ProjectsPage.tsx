@@ -151,8 +151,25 @@ export const ProjectsPage: React.FC = () => {
     }
   };
 
+  const requestSentBanner = (
+    requestSentFor ? (
+        <div
+          role="status"
+          data-testid="delete-request-sent"
+          style={{ position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 1100, background: '#16263F', color: '#F4F6FA', border: '1px solid #E2B53C', borderRadius: '12px', padding: '14px 18px', maxWidth: '440px', boxShadow: '0 12px 30px rgba(0,0,0,0.4)', fontSize: '0.9rem', lineHeight: 1.5 }}
+        >
+          Request sent. The team owner has been notified about "{requestSentFor}".
+          <button type="button" onClick={() => setRequestSentFor(null)} style={{ marginLeft: '12px', background: 'transparent', border: 'none', color: '#E2B53C', fontWeight: 600, cursor: 'pointer' }}>
+            Close
+          </button>
+        </div>
+    ) : null
+  );
+
   if (isWorkspacePagesBrightV1()) {
     return (
+      <>
+      {requestSentBanner}
       <ProjectsBrightView
         projects={projects}
         loading={loading}
@@ -171,7 +188,11 @@ export const ProjectsPage: React.FC = () => {
         setDeleteConfirmId={setDeleteConfirmId}
         formatDate={formatDate}
         formatTimestamp={formatTimestamp}
+        deleteMode={isRequestMode(deleteConfirmId) ? 'request' : 'direct'}
+        deleteReason={deleteReason}
+        setDeleteReason={setDeleteReason}
       />
+      </>
     );
   }
 
@@ -558,18 +579,7 @@ export const ProjectsPage: React.FC = () => {
       )}
 
       {/* Project Delete Confirmation Dialog */}
-      {requestSentFor && (
-        <div
-          role="status"
-          data-testid="delete-request-sent"
-          style={{ position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 1100, background: '#16263F', color: '#F4F6FA', border: '1px solid #E2B53C', borderRadius: '12px', padding: '14px 18px', maxWidth: '440px', boxShadow: '0 12px 30px rgba(0,0,0,0.4)', fontSize: '0.9rem', lineHeight: 1.5 }}
-        >
-          Request sent. The team owner has been notified about "{requestSentFor}".
-          <button type="button" onClick={() => setRequestSentFor(null)} style={{ marginLeft: '12px', background: 'transparent', border: 'none', color: '#E2B53C', fontWeight: 600, cursor: 'pointer' }}>
-            Close
-          </button>
-        </div>
-      )}
+      {requestSentBanner}
 
       {deleteConfirmId && (
         <div
