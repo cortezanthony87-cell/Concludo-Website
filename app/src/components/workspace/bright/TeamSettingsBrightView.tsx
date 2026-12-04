@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { memberLabel } from '../../../lib/teams/memberLabel';
 import { Link } from 'react-router-dom';
 import { User } from '@supabase/supabase-js';
 import { Team, TeamRole, TeamMember, TeamInvitation } from '../../../lib/teams/types';
@@ -221,9 +222,7 @@ export const TeamSettingsBrightView: React.FC<TeamSettingsBrightViewProps> = ({
               return (
                 <tr key={m.id}>
                   <td>
-                    <b>{m.profiles?.full_name || 'Team member'}</b>
-                    <br />
-                    <span className="ws-note">{m.profiles?.email || m.user_id}</span>
+                    <b data-testid="team-member-label">{memberLabel(m)}</b>
                   </td>
                   <td>
                     {isOwner && !isCurrentUser && m.role !== 'owner' ? (
@@ -369,7 +368,7 @@ export const TeamSettingsBrightView: React.FC<TeamSettingsBrightViewProps> = ({
                 .filter((m) => m.user_id !== user?.id)
                 .map((m) => (
                   <option key={m.user_id} value={m.user_id}>
-                    {m.profiles?.full_name || m.profiles?.email || m.user_id} ({m.role})
+                    {memberLabel(m)} ({m.role})
                   </option>
                 ))}
             </select>
@@ -414,7 +413,7 @@ export const TeamSettingsBrightView: React.FC<TeamSettingsBrightViewProps> = ({
             <h2>Transfer team ownership?</h2>
             <p>
               You are transferring ownership of &ldquo;{team?.name}&rdquo; to{' '}
-              <b>{targetMember?.profiles?.full_name || targetMember?.profiles?.email || 'this member'}</b>.
+              <b>{targetMember ? memberLabel(targetMember) : 'this member'}</b>.
               You will become an admin.
             </p>
             <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
@@ -480,7 +479,7 @@ export const TeamSettingsBrightView: React.FC<TeamSettingsBrightViewProps> = ({
             <h2>Remove team member?</h2>
             <p>
               Are you sure you want to remove{' '}
-              <b>{memberToRemove.profiles?.full_name || memberToRemove.profiles?.email || 'this member'}</b> from &ldquo;{team?.name}&rdquo;? They will lose access to team projects and outputs.
+              <b>{memberLabel(memberToRemove)}</b> from &ldquo;{team?.name}&rdquo;? They will lose access to team projects and outputs.
             </p>
             <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', marginTop: '16px' }}>
               <button

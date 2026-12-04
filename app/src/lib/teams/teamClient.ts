@@ -181,10 +181,16 @@ export async function fetchTeamMembers(
     }
 
     const userIds = members.map((m: any) => m.user_id);
-    const { data: profiles } = await supabase
-      .from('profiles')
-      .select('id, full_name, email, avatar_url')
-      .in('id', userIds);
+    // Teammates' profiles are protected, so ask the server for the identity of people
+    // in this team only. Falls back to the direct query if the function is not there.
+    let profiles: any[] | null = null;
+    const ident = await supabase.rpc('list_team_member_identities', { p_team_id: teamId });
+    if (!ident.error && Array.isArray(ident.data)) {
+      profiles = (ident.data as any[]).map((r) => ({ id: r.user_id, full_name: r.full_name, email: r.email }));
+    } else {
+      const direct = await supabase.from('profiles').select('id, full_name, email, avatar_url').in('id', userIds);
+      profiles = direct.data;
+    }
 
     const profileMap = new Map((profiles || []).map((p: any) => [p.id, p]));
 
