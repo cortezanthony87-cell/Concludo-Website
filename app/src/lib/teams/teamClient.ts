@@ -456,79 +456,42 @@ export async function inviteMember(
 }
 
 /**
- * Accept an invitation.
+ * Accept an invitation. Goes through the database function so seat limits,
+ * plan checks and the email match are enforced on the server, never in the browser.
  */
 export async function acceptInvitation(
   supabase: SupabaseClient,
   invitationId: string
 ): Promise<TeamQueryResult<TeamMember>> {
   try {
-    const {
-      data: { user },
-      error: userErr,
-    } = await supabase.auth.getUser();
-
-    if (userErr || !user) {
-      return { data: null, error: new Error('User session not found') };
-    }
-
-    // Fetch invitation
-    const { data: inv, error: invErr } = await supabase
-      .from('team_invitations')
-      .select('*')
-      .eq('id', invitationId)
-      .single();
-
-    if (invErr || !inv) {
-      return { data: null, error: new Error('Invitation not found or expired') };
-    }
-
-    if (inv.status !== 'pending') {
-      return { data: null, error: new Error(`Invitation is already ${inv.status}`) };
-    }
-
-    // Verify email matches
-    if (inv.email.toLowerCase() !== user.email?.toLowerCase()) {
-      return { data: null, error: new Error('Invitation email does not match your account email') };
-    }
-
-    // Insert into team_members
-    const { data: member, error: memErr } = await supabase
-      .from('team_members')
-      .insert({
-        team_id: inv.team_id,
-        user_id: user.id,
-        role: inv.role,
-        joined_at: new Date().toISOString(),
-      })
-      .select('*')
-      .single();
-
-    if (memErr) return { data: null, error: new Error(memErr.message) };
-
-    // Mark invitation as accepted
-    await supabase
-      .from('team_invitations')
-      .update({
-        status: 'accepted',
-        accepted_at: new Date().toISOString(),
-      })
-      .eq('id', invitationId);
-
-    // Log activity
-    await logTeamActivity(supabase, inv.team_id, {
-      activity_type: 'member_joined',
-      title: 'Member joined',
-      description: `${user.email} joined as ${inv.role}`,
+    const { data, error } = await supabase.rpc('accept_team_invitation', {
+      p_invitation_id: invitationId,
     });
-
-    return { data: member as TeamMember, error: null };
+    if (error) return { data: null, error: new Error(error.message) };
+    return { data: data as TeamMember, error: null };
   } catch (err: any) {
     return {
       data: null,
       error: err instanceof Error ? err : new Error('Failed to accept invitation'),
     };
   }
+}
+
+/**
+ * Pending invitations for the signed-in user, with the team name and inviter.
+ * Uses the list_my_team_invitations database function, and falls back to the
+ * direct query if the function is not installed yet.
+ */
+export async function fetchMyInvitations(
+  supabase: SupabaseClient
+): Promise<TeamQueryResult<any[]>> {
+  try {
+    const { data, error } = await supabase.rpc('list_my_team_invitations');
+    if (!error && Array.isArray(data)) return { data, error: null };
+  } catch {
+    // fall through to the direct query
+  }
+  return fetchUserInvitations(supabase) as Promise<TeamQueryResult<any[]>>;
 }
 
 /**
@@ -563,13 +526,12 @@ export async function declineInvitation(
   invitationId: string
 ): Promise<TeamQueryResult<boolean>> {
   try {
-    const { error } = await supabase
-      .from('team_invitations')
-      .update({ status: 'revoked' })
-      .eq('id', invitationId);
+    const { data, error } = await supabase.rpc('decline_or_revoke_team_invitation', {
+      p_invitation_id: invitationId,
+    });
 
     if (error) return { data: null, error: new Error(error.message) };
-    return { data: true, error: null };
+    return { data: data === true, error: null };
   } catch (err: any) {
     return {
       data: null,

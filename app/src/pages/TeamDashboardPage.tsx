@@ -32,7 +32,6 @@ import {
   TeamRole,
   TeamMember,
   TeamActivity,
-  TeamInvitation,
   TeamOverviewStats,
 } from '../lib/teams/types';
 import {
@@ -40,9 +39,6 @@ import {
   fetchTeamMembers,
   fetchTeamActivities,
   fetchTeamOverviewStats,
-  fetchUserInvitations,
-  acceptInvitation,
-  declineInvitation,
 } from '../lib/teams/teamClient';
 import { fetchProjects } from '../lib/projects/projectClient';
 import { fetchDecisions } from '../lib/decisions/decisionClient';
@@ -62,8 +58,6 @@ export const TeamDashboardPage: React.FC = () => {
   const [teamsError, setTeamsError] = useState<string | null>(null);
 
   // User pending invitations
-  const [pendingInvitations, setPendingInvitations] = useState<TeamInvitation[]>([]);
-  const [respondingInviteId, setRespondingInviteId] = useState<string | null>(null);
 
   // Selected team data
   const [stats, setStats] = useState<TeamOverviewStats | null>(null);
@@ -84,10 +78,7 @@ export const TeamDashboardPage: React.FC = () => {
     setTeamsError(null);
 
     try {
-      const [teamsRes, invitesRes] = await Promise.all([
-        fetchUserTeams(supabase),
-        fetchUserInvitations(supabase),
-      ]);
+      const [teamsRes] = await Promise.all([fetchUserTeams(supabase)]);
 
       if (teamsRes.error) {
         setTeamsError(teamsRes.error.message);
@@ -99,9 +90,6 @@ export const TeamDashboardPage: React.FC = () => {
         }
       }
 
-      if (invitesRes.data) {
-        setPendingInvitations(invitesRes.data);
-      }
     } catch (err: any) {
       setTeamsError(err.message || 'Failed to load teams');
     } finally {
@@ -111,6 +99,13 @@ export const TeamDashboardPage: React.FC = () => {
 
   useEffect(() => {
     loadTeamsAndInvites();
+  }, [loadTeamsAndInvites]);
+
+  // Refresh the team list when the person accepts an invitation from the invitation card.
+  useEffect(() => {
+    const onJoined = () => loadTeamsAndInvites();
+    window.addEventListener('concludo:team-joined', onJoined);
+    return () => window.removeEventListener('concludo:team-joined', onJoined);
   }, [loadTeamsAndInvites]);
 
   // Load data for the selected team
@@ -165,26 +160,6 @@ export const TeamDashboardPage: React.FC = () => {
       loadSelectedTeamData(selectedTeamId);
     }
   }, [selectedTeamId, loadSelectedTeamData]);
-
-  const handleAcceptInvite = async (invitationId: string) => {
-    if (!supabase) return;
-    setRespondingInviteId(invitationId);
-    const res = await acceptInvitation(supabase, invitationId);
-    setRespondingInviteId(null);
-    if (!res.error) {
-      await loadTeamsAndInvites();
-    }
-  };
-
-  const handleDeclineInvite = async (invitationId: string) => {
-    if (!supabase) return;
-    setRespondingInviteId(invitationId);
-    const res = await declineInvitation(supabase, invitationId);
-    setRespondingInviteId(null);
-    if (!res.error) {
-      setPendingInvitations((prev) => prev.filter((i) => i.id !== invitationId));
-    }
-  };
 
   const activeTeam = teams.find((t) => t.id === selectedTeamId);
 
@@ -296,78 +271,6 @@ export const TeamDashboardPage: React.FC = () => {
           </Link>
         </div>
       </div>
-
-      {/* Pending Invitations Banner */}
-      {pendingInvitations.length > 0 && (
-        <div
-          style={{
-            background: 'linear-gradient(135deg, rgba(33, 57, 92, 0.4) 0%, rgba(14, 23, 41, 0.8) 100%)',
-            border: '1px solid rgba(226, 181, 60, 0.4)',
-            borderRadius: '16px',
-            padding: '20px 24px',
-            marginBottom: '24px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
-            <Mail size={18} color="#f3c958" />
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 600, color: '#f8fafc', margin: 0 }}>
-              Team Invitations Pending ({pendingInvitations.length})
-            </h3>
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            {pendingInvitations.map((inv) => (
-              <div
-                key={inv.id}
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  padding: '12px 16px',
-                  borderRadius: '10px',
-                  flexWrap: 'wrap',
-                  gap: '12px',
-                }}
-              >
-                <div>
-                  <span style={{ fontWeight: 600, color: '#f8fafc' }}>
-                    {inv.teams?.name || 'Workspace'}
-                  </span>
-                  <span style={{ color: '#94a3b8', fontSize: '0.86rem', marginLeft: '8px' }}>
-                    Invited as <strong style={{ color: '#cbd5e1' }}>{inv.role}</strong>
-                  </span>
-                </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button
-                    type="button"
-                    onClick={() => handleAcceptInvite(inv.id)}
-                    disabled={respondingInviteId === inv.id}
-                    className="btn-gold"
-                    style={{ padding: '6px 14px', fontSize: '0.84rem' }}
-                  >
-                    {respondingInviteId === inv.id ? (
-                      <Loader2 size={14} className="spin-animation" />
-                    ) : (
-                      <Check size={14} />
-                    )}
-                    <span>Accept</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeclineInvite(inv.id)}
-                    disabled={respondingInviteId === inv.id}
-                    className="btn-secondary"
-                    style={{ padding: '6px 14px', fontSize: '0.84rem' }}
-                  >
-                    <X size={14} />
-                    <span>Decline</span>
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Loading state for teams */}
       {loadingTeams && (

@@ -6,6 +6,8 @@ import { useAccountNotifications } from '../../lib/notifications/useAccountNotif
 import { useAuth } from '../../lib/auth/AuthContext';
 import { isDemoWorkspace } from '../../lib/crm/hub/featureFlag';
 import { collaborationStore, useCollaboration } from '../../lib/collaboration/collaborationStore';
+import { usePendingInvitations } from '../../lib/teams/pendingInvitationsStore';
+import { TeamInvitationCard } from '../team/TeamInvitationCard';
 
 interface Props {
   isOpen: boolean;
@@ -19,6 +21,8 @@ export const NotificationCentreModal: React.FC<Props> = ({ isOpen, onClose }) =>
 
   // Authenticated real notifications hook
   const accountNotifs = useAccountNotifications();
+  const teamInvites = usePendingInvitations();
+  const showTeamInvites = !isDemoWorkspace(user?.id || '') && (filter === 'all' || filter === 'calendar_invitation') && teamInvites.rows.length > 0;
 
   // Demo fallback strictly if in explicit demo workspace
   const store = useCollaboration();
@@ -215,7 +219,9 @@ export const NotificationCentreModal: React.FC<Props> = ({ isOpen, onClose }) =>
                 borderRadius: '999px',
                 fontSize: '11.5px',
                 fontWeight: 600,
-                border: filter === item.id ? '1px solid #D4AF37' : '1px solid #D9DFE9',
+                border: filter === item.id ? '1px solid #D4AF37' : item.id === 'calendar_invitation' && teamInvites.pendingCount > 0 ? '1px solid #E2B53C' : '1px solid #D9DFE9',
+                boxShadow: item.id === 'calendar_invitation' && teamInvites.pendingCount > 0 ? '0 0 0 3px rgba(226, 181, 60, 0.28), 0 0 12px rgba(226, 181, 60, 0.55)' : 'none',
+                animation: item.id === 'calendar_invitation' && teamInvites.pendingCount > 0 ? 'bell-yellow-glow 2.2s infinite ease-in-out' : 'none',
                 background: filter === item.id ? '#D4AF37' : '#FFFFFF',
                 color: filter === item.id ? '#16263F' : '#5A6478',
                 cursor: 'pointer',
@@ -224,6 +230,22 @@ export const NotificationCentreModal: React.FC<Props> = ({ isOpen, onClose }) =>
               }}
             >
               {item.label}
+              {item.id === 'calendar_invitation' && teamInvites.pendingCount > 0 && (
+                <span
+                  data-testid="invitations-tab-badge"
+                  style={{
+                    marginLeft: '6px',
+                    background: '#16263F',
+                    color: '#E2B53C',
+                    borderRadius: '999px',
+                    padding: '0 6px',
+                    fontSize: '10.5px',
+                    fontWeight: 700,
+                  }}
+                >
+                  {teamInvites.pendingCount}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -235,7 +257,7 @@ export const NotificationCentreModal: React.FC<Props> = ({ isOpen, onClose }) =>
               <Loader2 size={20} className="spin-animation" style={{ margin: '0 auto 8px', color: '#D4AF37' }} />
               <span style={{ fontSize: '12px' }}>Loading notifications...</span>
             </div>
-          ) : filteredNotifications.length === 0 ? (
+          ) : filteredNotifications.length === 0 && !showTeamInvites ? (
             <div style={{ padding: '36px 16px', textAlign: 'center', color: '#8898AA' }}>
               <p style={{ margin: '0 0 4px 0', fontSize: '13px', color: '#16263F', fontWeight: 600 }}>
                 No notifications
@@ -245,7 +267,24 @@ export const NotificationCentreModal: React.FC<Props> = ({ isOpen, onClose }) =>
               </p>
             </div>
           ) : (
-            filteredNotifications.map((notif) => (
+            <>
+            {showTeamInvites && (
+              <div data-testid="notif-team-invitations" style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '8px' }}>
+                {teamInvites.rows.map((r) => (
+                  <TeamInvitationCard
+                    key={r.view.id}
+                    invitation={r.view}
+                    state={r.state}
+                    errorMessage={r.error}
+                    onAccept={teamInvites.accept}
+                    onDecline={teamInvites.decline}
+                    onOpenTeam={() => { onClose(); navigate('/team'); }}
+                    onDismiss={teamInvites.dismiss}
+                  />
+                ))}
+              </div>
+            )}
+            {filteredNotifications.map((notif) => (
               <div
                 key={notif.id}
                 onClick={() => handleItemClick(notif.target_url, notif.id)}
@@ -312,7 +351,8 @@ export const NotificationCentreModal: React.FC<Props> = ({ isOpen, onClose }) =>
                   )}
                 </div>
               </div>
-            ))
+            ))}
+            </>
           )}
         </div>
       </div>
