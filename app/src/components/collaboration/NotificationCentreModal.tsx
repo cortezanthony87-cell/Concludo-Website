@@ -8,6 +8,8 @@ import { isDemoWorkspace } from '../../lib/crm/hub/featureFlag';
 import { collaborationStore, useCollaboration } from '../../lib/collaboration/collaborationStore';
 import { usePendingInvitations } from '../../lib/teams/pendingInvitationsStore';
 import { TeamInvitationCard } from '../team/TeamInvitationCard';
+import { ProjectDeleteRequestCard } from '../team/ProjectDeleteRequestCard';
+import { useProjectDeleteRequests } from '../../lib/projects/deleteRequestsStore';
 
 interface Props {
   isOpen: boolean;
@@ -17,11 +19,14 @@ interface Props {
 export const NotificationCentreModal: React.FC<Props> = ({ isOpen, onClose }) => {
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [filter, setFilter] = useState<'all' | UserNotificationKind>('all');
+  const [filter, setFilter] = useState<'all' | 'project_delete' | UserNotificationKind>('all');
 
   // Authenticated real notifications hook
   const accountNotifs = useAccountNotifications();
   const teamInvites = usePendingInvitations();
+  const deleteRequests = useProjectDeleteRequests();
+  const visibleDeleteRows = deleteRequests.rows;
+  const showDeleteRequests = !isDemoWorkspace(user?.id || '') && (filter === 'all' || filter === 'project_delete') && visibleDeleteRows.length > 0;
   const showTeamInvites = !isDemoWorkspace(user?.id || '') && (filter === 'all' || filter === 'calendar_invitation') && teamInvites.rows.length > 0;
 
   // Demo fallback strictly if in explicit demo workspace
@@ -206,10 +211,13 @@ export const NotificationCentreModal: React.FC<Props> = ({ isOpen, onClose }) =>
             { id: 'all', label: 'All' },
             { id: 'message', label: 'Messages' },
             { id: 'calendar_invitation', label: 'Invitations' },
+            { id: 'project_delete', label: 'Requests' },
             { id: 'approval', label: 'Approvals' },
             { id: 'email', label: 'Emails' },
             { id: 'shared_org_request', label: 'Shared Orgs' },
-          ].map((item) => (
+          ].map((item) => {
+            const tabCount = item.id === 'calendar_invitation' ? teamInvites.pendingCount : item.id === 'project_delete' ? deleteRequests.attentionCount : 0;
+            return (
             <button
               key={item.id}
               type="button"
@@ -219,9 +227,9 @@ export const NotificationCentreModal: React.FC<Props> = ({ isOpen, onClose }) =>
                 borderRadius: '999px',
                 fontSize: '11.5px',
                 fontWeight: 600,
-                border: filter === item.id ? '1px solid #D4AF37' : item.id === 'calendar_invitation' && teamInvites.pendingCount > 0 ? '1px solid #E2B53C' : '1px solid #D9DFE9',
-                boxShadow: item.id === 'calendar_invitation' && teamInvites.pendingCount > 0 ? '0 0 0 3px rgba(226, 181, 60, 0.28), 0 0 12px rgba(226, 181, 60, 0.55)' : 'none',
-                animation: item.id === 'calendar_invitation' && teamInvites.pendingCount > 0 ? 'bell-yellow-glow 2.2s infinite ease-in-out' : 'none',
+                border: filter === item.id ? '1px solid #D4AF37' : tabCount > 0 ? '1px solid #E2B53C' : '1px solid #D9DFE9',
+                boxShadow: tabCount > 0 ? '0 0 0 3px rgba(226, 181, 60, 0.28), 0 0 12px rgba(226, 181, 60, 0.55)' : 'none',
+                animation: tabCount > 0 ? 'bell-yellow-glow 2.2s infinite ease-in-out' : 'none',
                 background: filter === item.id ? '#D4AF37' : '#FFFFFF',
                 color: filter === item.id ? '#16263F' : '#5A6478',
                 cursor: 'pointer',
@@ -230,9 +238,9 @@ export const NotificationCentreModal: React.FC<Props> = ({ isOpen, onClose }) =>
               }}
             >
               {item.label}
-              {item.id === 'calendar_invitation' && teamInvites.pendingCount > 0 && (
+              {tabCount > 0 && (
                 <span
-                  data-testid="invitations-tab-badge"
+                  data-testid={item.id === 'project_delete' ? 'requests-tab-badge' : 'invitations-tab-badge'}
                   style={{
                     marginLeft: '6px',
                     background: '#16263F',
@@ -243,11 +251,12 @@ export const NotificationCentreModal: React.FC<Props> = ({ isOpen, onClose }) =>
                     fontWeight: 700,
                   }}
                 >
-                  {teamInvites.pendingCount}
+                  {tabCount}
                 </span>
               )}
             </button>
-          ))}
+            );
+          })}
         </div>
 
         {/* Notification List */}
@@ -257,7 +266,7 @@ export const NotificationCentreModal: React.FC<Props> = ({ isOpen, onClose }) =>
               <Loader2 size={20} className="spin-animation" style={{ margin: '0 auto 8px', color: '#D4AF37' }} />
               <span style={{ fontSize: '12px' }}>Loading notifications...</span>
             </div>
-          ) : filteredNotifications.length === 0 && !showTeamInvites ? (
+          ) : filteredNotifications.length === 0 && !showTeamInvites && !showDeleteRequests ? (
             <div style={{ padding: '36px 16px', textAlign: 'center', color: '#8898AA' }}>
               <p style={{ margin: '0 0 4px 0', fontSize: '13px', color: '#16263F', fontWeight: 600 }}>
                 No notifications
@@ -268,6 +277,23 @@ export const NotificationCentreModal: React.FC<Props> = ({ isOpen, onClose }) =>
             </div>
           ) : (
             <>
+            {showDeleteRequests && (
+              <div data-testid="notif-delete-requests" style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '8px' }}>
+                {visibleDeleteRows.map((r) => (
+                  <ProjectDeleteRequestCard
+                    key={r.view.id}
+                    request={r.view}
+                    state={r.state}
+                    outcome={r.outcome}
+                    errorMessage={r.error}
+                    onApprove={(id) => deleteRequests.decide(id, true)}
+                    onReject={(id) => deleteRequests.decide(id, false)}
+                    onCancel={deleteRequests.cancel}
+                    onAcknowledge={deleteRequests.acknowledge}
+                  />
+                ))}
+              </div>
+            )}
             {showTeamInvites && (
               <div data-testid="notif-team-invitations" style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '8px' }}>
                 {teamInvites.rows.map((r) => (

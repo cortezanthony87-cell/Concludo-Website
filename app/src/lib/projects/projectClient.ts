@@ -1,3 +1,4 @@
+import { friendlyDeleteRequestError, getDeleteMode, requestProjectDelete } from './deleteRequests';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { Project, CreateProjectInput, UpdateProjectInput } from './types';
 import { detectSpeakerLabels } from '../transcripts/speakerDetection';
@@ -349,12 +350,28 @@ export async function updateProject(
  */
 export async function softDeleteProject(
   supabase: SupabaseClient,
-  id: string
-): Promise<{ success: boolean; error: Error | null }> {
+  id: string,
+  reason?: string
+): Promise<{ success: boolean; error: Error | null; requested?: boolean }> {
   try {
     const {
       data: { user }
     } = await supabase.auth.getUser();
+
+    // Team projects: only the team owner deletes directly. Everyone else sends a request.
+    const { data: head } = await supabase
+      .from('projects')
+      .select('id, team_id, ownership_type')
+      .eq('id', id)
+      .maybeSingle();
+    if (head && head.ownership_type === 'team' && head.team_id) {
+      const mode = await getDeleteMode(supabase, head, user?.id);
+      if (mode === 'request') {
+        const res = await requestProjectDelete(supabase, id, reason);
+        if (res.error) return { success: false, error: new Error(friendlyDeleteRequestError(res.error.message)) };
+        return { success: true, error: null, requested: true };
+      }
+    }
 
     const now = new Date();
     const nowIso = now.toISOString();

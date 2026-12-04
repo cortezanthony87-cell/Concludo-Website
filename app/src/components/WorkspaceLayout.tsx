@@ -31,6 +31,7 @@ import { NotificationCentreModal } from './collaboration/NotificationCentreModal
 import { MessagePopupNotifier } from './collaboration/MessagePopupNotifier';
 import { PendingInvitationsHost } from './team/PendingInvitationsHost';
 import { usePendingInvitations } from '../lib/teams/pendingInvitationsStore';
+import { useProjectDeleteRequests } from '../lib/projects/deleteRequestsStore';
 
 export const WorkspaceLayout: React.FC = () => {
   const navigate = useNavigate();
@@ -43,6 +44,8 @@ export const WorkspaceLayout: React.FC = () => {
   const accountNotifs = useAccountNotifications();
   // Team invitations waiting for an answer count towards the bell, like any other notification.
   const teamInvites = usePendingInvitations();
+  // Project deletion requests: the owner must decide them, and a requester sees the answer.
+  const deleteRequests = useProjectDeleteRequests();
 
   // Demo fallback strictly when in demo workspace
   const store = useCollaboration();
@@ -54,7 +57,7 @@ export const WorkspaceLayout: React.FC = () => {
   // Synthetic demonstration data never appears in any notification on a real account.
   const effectiveUnreadNotifsCount = isDemo
     ? store.getNotifications().filter((n) => !n.isRead).length
-    : accountNotifs.unreadCount + teamInvites.pendingCount;
+    : accountNotifs.unreadCount + teamInvites.pendingCount + deleteRequests.attentionCount;
 
   // Sidebar badge counts:
   // - "Communicate" under Work is removed from sidebar; its count is shown inside CRM tab only.

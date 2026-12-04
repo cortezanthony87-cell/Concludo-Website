@@ -1,3 +1,4 @@
+import { projectDeleteRequestsStore, PROJECT_DELETE_DECIDED_EVENT } from '../lib/projects/deleteRequestsStore';
 import React, { useEffect, useState, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -42,6 +43,8 @@ export const ProjectsPage: React.FC = () => {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [requestSentFor, setRequestSentFor] = useState<string | null>(null);
 
   // Load user teams once
   useEffect(() => {
@@ -77,15 +80,39 @@ export const ProjectsPage: React.FC = () => {
     loadUserProjects();
   }, [loadUserProjects]);
 
+  // When the owner approves a deletion from the bell, the list refreshes by itself.
+  useEffect(() => {
+    const onDecided = () => void loadUserProjects();
+    window.addEventListener(PROJECT_DELETE_DECIDED_EVENT, onDecided);
+    return () => window.removeEventListener(PROJECT_DELETE_DECIDED_EVENT, onDecided);
+  }, [loadUserProjects]);
+
+  // Team projects can be deleted directly only by the team owner. Others send a request.
+  const isRequestMode = (id: string | null) => {
+    if (!id) return false;
+    const proj = projects.find((p) => p.id === id);
+    if (!proj || proj.ownership_type !== 'team' || !proj.team_id) return false;
+    const team = userTeams.find((t) => t.id === proj.team_id);
+    return !team || team.currentRole !== 'owner';
+  };
+
   const handleDelete = async (id: string) => {
     if (!supabase) return;
     setDeletingId(id);
     setDeleteError(null);
 
-    const result = await softDeleteProject(supabase, id);
+    const projectTitle = projects.find((p) => p.id === id)?.title || 'this project';
+    const result = await softDeleteProject(supabase, id, deleteReason);
     if (!result.success) {
       setDeleteError(result.error?.message || 'Failed to delete project');
       setDeletingId(null);
+    } else if (result.requested) {
+      // Request sent to the team owner. The project stays where it is until they approve.
+      setDeletingId(null);
+      setDeleteConfirmId(null);
+      setDeleteReason('');
+      setRequestSentFor(projectTitle);
+      void projectDeleteRequestsStore.refresh();
     } else {
       // Remove from state immediately (soft-deleted records disappear from normal views)
       setProjects((prev) => prev.filter((p) => p.id !== id));
@@ -531,6 +558,19 @@ export const ProjectsPage: React.FC = () => {
       )}
 
       {/* Project Delete Confirmation Dialog */}
+      {requestSentFor && (
+        <div
+          role="status"
+          data-testid="delete-request-sent"
+          style={{ position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 1100, background: '#16263F', color: '#F4F6FA', border: '1px solid #E2B53C', borderRadius: '12px', padding: '14px 18px', maxWidth: '440px', boxShadow: '0 12px 30px rgba(0,0,0,0.4)', fontSize: '0.9rem', lineHeight: 1.5 }}
+        >
+          Request sent. The team owner has been notified about "{requestSentFor}".
+          <button type="button" onClick={() => setRequestSentFor(null)} style={{ marginLeft: '12px', background: 'transparent', border: 'none', color: '#E2B53C', fontWeight: 600, cursor: 'pointer' }}>
+            Close
+          </button>
+        </div>
+      )}
+
       {deleteConfirmId && (
         <div
           style={{
@@ -574,17 +614,39 @@ export const ProjectsPage: React.FC = () => {
               </div>
               <div>
                 <h3 style={{ fontSize: '1.25rem', fontWeight: 600, color: '#f8fafc', margin: 0 }}>
-                  Delete project?
+                  {isRequestMode(deleteConfirmId) ? 'Do you want to delete this project?' : 'Delete project?'}
                 </h3>
               </div>
             </div>
 
-            <p style={{ color: '#cbd5e1', fontSize: '0.95rem', lineHeight: 1.6, marginBottom: '8px' }}>
-              This project will be moved to Recently Deleted.
-            </p>
-            <p style={{ color: '#94a3b8', fontSize: '0.88rem', lineHeight: 1.5, marginBottom: '24px' }}>
-              You can restore it for 30 days.
-            </p>
+            {isRequestMode(deleteConfirmId) ? (
+              <>
+                <p data-testid="delete-request-explainer" style={{ color: '#cbd5e1', fontSize: '0.95rem', lineHeight: 1.6, marginBottom: '8px' }}>
+                  Only the team owner can delete a team project. We will send your request to the owner, and they can approve or reject it.
+                </p>
+                <p style={{ color: '#94a3b8', fontSize: '0.88rem', lineHeight: 1.5, marginBottom: '12px' }}>
+                  The project stays exactly as it is until the owner decides.
+                </p>
+                <input
+                  data-testid="delete-request-reason"
+                  type="text"
+                  value={deleteReason}
+                  maxLength={300}
+                  onChange={(e) => setDeleteReason(e.target.value)}
+                  placeholder="Reason for the owner (optional)"
+                  style={{ width: '100%', marginBottom: '20px', padding: '10px 12px', borderRadius: '8px', border: '1px solid rgba(148,163,184,0.35)', background: '#ffffff', color: '#16263F', fontSize: '0.9rem', boxSizing: 'border-box' }}
+                />
+              </>
+            ) : (
+              <>
+                <p style={{ color: '#cbd5e1', fontSize: '0.95rem', lineHeight: 1.6, marginBottom: '8px' }}>
+                  This project will be moved to Recently Deleted.
+                </p>
+                <p style={{ color: '#94a3b8', fontSize: '0.88rem', lineHeight: 1.5, marginBottom: '24px' }}>
+                  You can restore it for 30 days.
+                </p>
+              </>
+            )}
 
             {deleteError && (
               <div
@@ -637,12 +699,12 @@ export const ProjectsPage: React.FC = () => {
                 {deletingId !== null ? (
                   <>
                     <Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} />
-                    <span>Deleting project...</span>
+                    <span>{isRequestMode(deleteConfirmId) ? 'Sending request...' : 'Deleting project...'}</span>
                   </>
                 ) : (
                   <>
                     <Trash2 size={16} />
-                    <span>Delete</span>
+                    <span data-testid="delete-confirm-label">{isRequestMode(deleteConfirmId) ? 'Send request to owner' : 'Delete'}</span>
                   </>
                 )}
               </button>

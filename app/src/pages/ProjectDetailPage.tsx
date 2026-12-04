@@ -31,6 +31,8 @@ import {
   BrainCircuit,
   CheckCircle2,
 } from 'lucide-react';
+import { getDeleteMode, type DeleteMode } from '../lib/projects/deleteRequests';
+import { projectDeleteRequestsStore } from '../lib/projects/deleteRequestsStore';
 import { useAuth } from '../lib/auth/AuthContext';
 import { useFeatureAccess } from '../lib/permissions/usePermissions';
 import { Project, COMMON_MEETING_TYPES } from '../lib/projects/types';
@@ -159,6 +161,8 @@ export const ProjectDetailPage: React.FC = () => {
 
   // Project state
   const [project, setProject] = useState<Project | null>(null);
+  const [deleteMode, setDeleteMode] = useState<DeleteMode>('direct');
+  const [deleteRequestSent, setDeleteRequestSent] = useState(false);
   const [loadingProject, setLoadingProject] = useState<boolean>(true);
   const [projectError, setProjectError] = useState<string | null>(null);
 
@@ -601,8 +605,20 @@ export const ProjectDetailPage: React.FC = () => {
     setSavingProject(false);
   };
 
+  // Decide whether this person deletes directly (team owner, personal project) or sends a request.
+  useEffect(() => {
+    let cancelled = false;
+    if (!supabase || !project) return;
+    void getDeleteMode(supabase, project, user?.id).then((m) => {
+      if (!cancelled) setDeleteMode(m);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, project?.id, project?.team_id, project?.ownership_type, user?.id]);
+
   // Handle Delete Project
-  const handleDeleteProject = async () => {
+  const handleDeleteProject = async (): Promise<{ requested?: boolean } | void> => {
     if (!supabase || !id) return;
 
     setDeletingProject(true);
@@ -612,6 +628,13 @@ export const ProjectDetailPage: React.FC = () => {
     if (!result.success) {
       setDeleteProjectError(result.error?.message || 'Failed to delete project');
       setDeletingProject(false);
+    } else if (result.requested) {
+      // Only the team owner deletes directly. The request is with them now.
+      setDeletingProject(false);
+      setShowDeleteConfirm(false);
+      setDeleteRequestSent(true);
+      void projectDeleteRequestsStore.refresh();
+      return { requested: true };
     } else {
       navigate('/projects');
     }
@@ -1071,6 +1094,7 @@ export const ProjectDetailPage: React.FC = () => {
           return false;
         }}
         onDeleteProject={handleDeleteProject}
+        deleteMode={deleteMode}
         onRefreshData={loadProject}
         onExtractOutputs={handleGenerateOutputs}
         onCreateAction={async (title, due, priority) => {
@@ -3121,6 +3145,19 @@ export const ProjectDetailPage: React.FC = () => {
         </div>
       )}
 
+      {deleteRequestSent && (
+        <div
+          role="status"
+          data-testid="delete-request-sent"
+          style={{ position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)', zIndex: 1100, background: '#16263F', color: '#F4F6FA', border: '1px solid #E2B53C', borderRadius: '12px', padding: '14px 18px', maxWidth: '440px', boxShadow: '0 12px 30px rgba(0,0,0,0.4)', fontSize: '0.9rem', lineHeight: 1.5 }}
+        >
+          Request sent. The team owner has been notified.
+          <button type="button" onClick={() => setDeleteRequestSent(false)} style={{ marginLeft: '12px', background: 'transparent', border: 'none', color: '#E2B53C', fontWeight: 600, cursor: 'pointer' }}>
+            Close
+          </button>
+        </div>
+      )}
+
       {/* PROJECT DELETE CONFIRMATION DIALOG (Tasklet 11 Retentive Soft Delete) */}
       {showDeleteConfirm && (
         <div
@@ -3164,16 +3201,29 @@ export const ProjectDetailPage: React.FC = () => {
                 <Trash2 size={22} color="#ef4444" />
               </div>
               <h3 style={{ fontSize: '1.25rem', fontWeight: 600, color: '#f8fafc', margin: 0 }}>
-                Delete project?
+                {deleteMode === 'request' ? 'Do you want to delete this project?' : 'Delete project?'}
               </h3>
             </div>
 
-            <p style={{ color: '#cbd5e1', fontSize: '0.95rem', lineHeight: 1.6, marginBottom: '8px' }}>
-              This project will be moved to Recently Deleted.
-            </p>
-            <p style={{ color: '#94a3b8', fontSize: '0.88rem', lineHeight: 1.5, marginBottom: '24px' }}>
-              You can restore it for 30 days before permanent removal.
-            </p>
+            {deleteMode === 'request' ? (
+              <>
+                <p style={{ color: '#cbd5e1', fontSize: '0.95rem', lineHeight: 1.6, marginBottom: '8px' }}>
+                  Only the team owner can delete a team project. We will send your request to the owner, and they can approve or reject it.
+                </p>
+                <p style={{ color: '#94a3b8', fontSize: '0.88rem', lineHeight: 1.5, marginBottom: '24px' }}>
+                  The project stays exactly as it is until the owner decides.
+                </p>
+              </>
+            ) : (
+              <>
+                <p style={{ color: '#cbd5e1', fontSize: '0.95rem', lineHeight: 1.6, marginBottom: '8px' }}>
+                  This project will be moved to Recently Deleted.
+                </p>
+                <p style={{ color: '#94a3b8', fontSize: '0.88rem', lineHeight: 1.5, marginBottom: '24px' }}>
+                  You can restore it for 30 days before permanent removal.
+                </p>
+              </>
+            )}
 
             {deleteProjectError && (
               <div
@@ -3225,10 +3275,10 @@ export const ProjectDetailPage: React.FC = () => {
                 {deletingProject ? (
                   <>
                     <Loader2 size={16} className="spin-animation" />
-                    <span>Deleting project</span>
+                    <span>{deleteMode === 'request' ? 'Sending request' : 'Deleting project'}</span>
                   </>
                 ) : (
-                  <span>Delete project</span>
+                  <span>{deleteMode === 'request' ? 'Send request to owner' : 'Delete project'}</span>
                 )}
               </button>
             </div>

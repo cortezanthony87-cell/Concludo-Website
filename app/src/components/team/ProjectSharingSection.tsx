@@ -17,6 +17,7 @@ interface Props {
 export const ProjectSharingSection: React.FC<Props> = ({ supabase, projectId, projectOwnerId, ownershipType, teamId, onChanged }) => {
   const [teams, setTeams] = useState<ShareableTeam[]>([]);
   const [allNames, setAllNames] = useState<Record<string, string>>({});
+  const [roles, setRoles] = useState<Record<string, string>>({});
   const [me, setMe] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +29,7 @@ export const ProjectSharingSection: React.FC<Props> = ({ supabase, projectId, pr
       if (!live) return;
       setMe(u?.user?.id ?? null);
       setTeams(toShareableTeams(t.data));
+      setRoles(Object.fromEntries((t.data || []).map((x) => [x.id, String((x as any).currentRole || '')])));
       setAllNames(Object.fromEntries((t.data || []).map((x) => [x.id, x.name])));
     })().catch(() => {});
     return () => { live = false; };
@@ -48,7 +50,7 @@ export const ProjectSharingSection: React.FC<Props> = ({ supabase, projectId, pr
       isShared={isShared}
       teamName={teamId ? allNames[teamId] : null}
       teams={teams}
-      isOwner={!!me && me === projectOwnerId}
+      isOwner={isShared ? !!teamId && roles[teamId] === 'owner' : !!me && me === projectOwnerId}
       busy={busy}
       error={error}
       onShare={(id) => run(() => shareProjectWithTeam(supabase, projectId, id))}

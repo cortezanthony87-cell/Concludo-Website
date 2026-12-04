@@ -54,7 +54,9 @@ export interface SavedProjectBrightViewProps {
   decisions: DecisionRecord[];
   actions: ActionRecord[];
   onUpdateProject: (fields: Partial<Project>) => Promise<boolean>;
-  onDeleteProject: () => Promise<void>;
+  onDeleteProject: () => Promise<void | { requested?: boolean }>;
+  /** 'request' for team projects when the viewer is not the team owner. */
+  deleteMode?: 'direct' | 'request';
   onRefreshData: () => Promise<void>;
   onExtractOutputs: () => void;
   onCreateAction?: (title: string, dueDate: string | null, priority: string) => Promise<void>;
@@ -113,6 +115,7 @@ export const SavedProjectBrightView: React.FC<SavedProjectBrightViewProps> = ({
   actions,
   onUpdateProject,
   onDeleteProject,
+  deleteMode = 'direct',
   onRefreshData,
   onExtractOutputs,
   onCreateAction,
@@ -363,7 +366,8 @@ export const SavedProjectBrightView: React.FC<SavedProjectBrightViewProps> = ({
   const handleDelete = async () => {
     setDeleteLoading(true);
     try {
-      await onDeleteProject();
+      const res = await onDeleteProject();
+      if (res && res.requested) setShowDeleteModal(false);
     } finally {
       setDeleteLoading(false);
     }
@@ -1615,9 +1619,13 @@ export const SavedProjectBrightView: React.FC<SavedProjectBrightViewProps> = ({
       {showDeleteModal && (
         <div className="sp-modal-overlay" onClick={() => setShowDeleteModal(false)}>
           <div className="sp-modal-content" style={{ maxWidth: '480px' }} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ fontSize: '18px', color: 'var(--sp-red)', marginBottom: '8px' }}>Delete Project?</h3>
-            <p className="sp-note" style={{ marginBottom: '16px' }}>
-              This project will be moved to Recently Deleted with a 30-day retention guarantee. You can restore it anytime within 30 days before permanent deletion.
+            <h3 style={{ fontSize: '18px', color: 'var(--sp-red)', marginBottom: '8px' }}>
+              {deleteMode === 'request' ? 'Do you want to delete this project?' : 'Delete Project?'}
+            </h3>
+            <p className="sp-note" data-testid="delete-modal-note" style={{ marginBottom: '16px' }}>
+              {deleteMode === 'request'
+                ? 'Only the team owner can delete a team project. We will send your request to the owner, and they can approve or reject it. The project stays exactly as it is until they decide.'
+                : 'This project will be moved to Recently Deleted with a 30-day retention guarantee. You can restore it anytime within 30 days before permanent deletion.'}
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
               <button type="button" className="sp-btn2" onClick={() => setShowDeleteModal(false)}>
@@ -1630,7 +1638,7 @@ export const SavedProjectBrightView: React.FC<SavedProjectBrightViewProps> = ({
                 disabled={deleteLoading}
                 onClick={handleDelete}
               >
-                {deleteLoading ? 'Deleting...' : 'Move to Recently Deleted'}
+                {deleteLoading ? (deleteMode === 'request' ? 'Sending...' : 'Deleting...') : deleteMode === 'request' ? 'Send request to owner' : 'Move to Recently Deleted'}
               </button>
             </div>
           </div>
