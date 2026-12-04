@@ -133,6 +133,12 @@ export const TeamDashboardPage: React.FC = () => {
 
       if (statsRes.data) setStats(statsRes.data);
       if (membersRes.data) setMembers(membersRes.data);
+      // A team always has at least its owner. An empty list means the session was not ready, so ask once more.
+      if (membersRes.data && membersRes.data.length === 0) {
+        await new Promise((r) => setTimeout(r, 1200));
+        const again = await fetchTeamMembers(supabase, teamId);
+        if (again.data && again.data.length > 0) setMembers(again.data);
+      }
       if (activitiesRes.data) setActivities(activitiesRes.data);
       if (projectsRes.data) setRecentProjects(projectsRes.data.slice(0, 5));
       if (decisionsRes.data) setRecentDecisions(decisionsRes.data.slice(0, 5));

@@ -51,7 +51,7 @@ export const ShareWithTeamChoice: React.FC<Props> = ({ teams, value, onChange, d
                 value={value || ''}
                 disabled={disabled}
                 onChange={(e) => onChange(e.target.value)}
-                style={{ marginTop: '8px', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', fontFamily: 'Inter, sans-serif', minWidth: '200px' }}
+                style={{ marginTop: '8px', padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#16263F', fontFamily: 'Inter, sans-serif', minWidth: '200px' }}
               >
                 {teams.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
               </select>

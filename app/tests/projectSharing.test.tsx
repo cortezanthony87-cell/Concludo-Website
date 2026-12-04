@@ -83,6 +83,22 @@ describe('saved project panel', () => {
     expect(html).toContain('Executive Leadership');
     expect(html).toContain('make-personal-button');
   });
+  it('Share is enabled on first render with one team (no empty team value)', () => {
+    const html = renderToStaticMarkup(<ShareProjectPanel {...base} teams={[t[0]]} isShared={false} isOwner />);
+    expect(html).toContain('share-project-button');
+    const src = readFileSync('src/components/team/ShareProjectPanel.tsx', 'utf8');
+    expect(src).toContain('teams[0]?.id');
+    expect(src).not.toContain('useState<string>(teams[0]');
+  });
+  it('non-owners still see who a project is shared with', () => {
+    const html = renderToStaticMarkup(<ShareProjectPanel {...base} isShared isOwner={false} teamName="Executive Leadership" />);
+    expect(html).toContain('shared-with-line');
+    expect(html).not.toContain('make-personal-button');
+  });
+  it('team pickers set explicit text and background colours', () => {
+    expect(readFileSync('src/components/team/ShareWithTeamChoice.tsx', 'utf8')).toContain("background: '#ffffff', color: '#16263F'");
+    expect(readFileSync('src/components/team/ShareProjectPanel.tsx', 'utf8')).toContain("background: '#ffffff', color: '#16263F'");
+  });
   it('shows a server error', () => {
     expect(renderToStaticMarkup(<ShareProjectPanel {...base} isShared={false} isOwner error="Nothing was changed." />)).toContain('share-project-error');
   });

@@ -16,8 +16,14 @@ interface Props {
 /** Saved project header: share this project with a team, or take it back to personal. */
 export const ShareProjectPanel: React.FC<Props> = ({ isShared, teamName, teams, isOwner, busy, error, onShare, onMakePersonal }) => {
   const [open, setOpen] = useState(false);
-  const [teamId, setTeamId] = useState<string>(teams[0]?.id || '');
-  if (!isOwner) return null;
+  const [picked, setPicked] = useState<string>('');
+  // Teams load after the panel first renders, so fall back to the first team rather than an empty value.
+  const teamId = picked && teams.some((t) => t.id === picked) ? picked : teams[0]?.id || '';
+  if (!isOwner) {
+    return isShared ? (
+      <div data-testid="shared-with-line" style={{ marginTop: '10px', fontSize: '0.85rem', color: '#16263F' }}>Shared with <strong>{teamName || 'your team'}</strong>.</div>
+    ) : null;
+  }
   if (!isShared && !teams.length) return null;
   const btn: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '8px 12px', borderRadius: '8px', fontWeight: 600, fontSize: '0.85rem', cursor: busy ? 'wait' : 'pointer', fontFamily: 'Inter, sans-serif' };
   return (
@@ -37,7 +43,7 @@ export const ShareProjectPanel: React.FC<Props> = ({ isShared, teamName, teams, 
         <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', padding: '10px 12px', background: '#F4F6FA', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
           <label style={{ fontSize: '0.85rem', color: '#16263F' }}>
             Team{' '}
-            <select data-testid="share-project-team-select" value={teamId} onChange={(e) => setTeamId(e.target.value)} style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
+            <select data-testid="share-project-team-select" value={teamId} onChange={(e) => setPicked(e.target.value)} style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#ffffff', color: '#16263F' }}>
               {teams.map((t) => (<option key={t.id} value={t.id}>{t.name}</option>))}
             </select>
           </label>
