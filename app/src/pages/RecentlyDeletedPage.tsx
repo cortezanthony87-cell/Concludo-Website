@@ -181,7 +181,11 @@ export const RecentlyDeletedPage: React.FC = () => {
       setActionProgress(null);
     } else {
       setDeletedProjects((prev) => prev.filter((p) => p.id !== project.id));
-      setActionSuccess(`"${project.title}" has been restored to your active projects.`);
+      setActionSuccess(
+        project.ownership_type === 'team' && project.team_id
+          ? `"${project.title}" has been restored to its team.`
+          : `"${project.title}" has been restored to your active projects.`,
+      );
       setActionProgress(null);
     }
   };

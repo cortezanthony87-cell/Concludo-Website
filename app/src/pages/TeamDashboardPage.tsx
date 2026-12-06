@@ -251,7 +251,7 @@ export const TeamDashboardPage: React.FC = () => {
             <Sparkles size={13} color="#f3c958" />
             <span>COLLABORATIVE INTELLIGENCE</span>
           </div>
-          <h1 className="page-title">Team Workspace</h1>
+          <h1 className="page-title" data-testid="team-page-title" style={{ color: '#f8fafc' }}>Team Workspace</h1>
           <p className="page-subtitle">
             Shared meeting memory, collective decision logs, and team accountability.
           </p>

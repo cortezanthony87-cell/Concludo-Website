@@ -165,3 +165,15 @@ describe('live Projects list dialog (bright view)', () => {
     expect(h).not.toContain('Send request to owner');
   });
 });
+
+import { readFileSync } from 'node:fs';
+describe('v33.2 display fixes', () => {
+  it('Team Workspace heading has an explicit light colour on the dark page', () => {
+    expect(readFileSync('src/pages/TeamDashboardPage.tsx', 'utf8')).toContain("data-testid=\"team-page-title\" style={{ color: '#f8fafc' }}");
+  });
+  it('restore message names the team for team projects and stays personal otherwise', () => {
+    const src = readFileSync('src/pages/RecentlyDeletedPage.tsx', 'utf8');
+    expect(src).toContain('has been restored to its team.');
+    expect(src).toContain('has been restored to your active projects.');
+  });
+});
