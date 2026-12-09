@@ -527,6 +527,28 @@ export async function resendInvitation(
   }
 }
 
+/**
+ * Ask the server to email a pending invitation to its stored address.
+ * Only the invitation id is sent. Never throws: a failed send returns sent:false
+ * and the invitation itself is never affected.
+ */
+export const EMAIL_NOT_SENT_MESSAGE = 'Invitation saved, email not sent';
+
+export async function sendInvitationEmail(
+  supabase: SupabaseClient,
+  invitationId: string
+): Promise<{ sent: boolean }> {
+  try {
+    const { data, error } = await supabase.functions.invoke('send-team-invitation', {
+      body: { invitation_id: invitationId },
+    });
+    if (error || !data || (data as { ok?: boolean }).ok !== true) return { sent: false };
+    return { sent: true };
+  } catch {
+    return { sent: false };
+  }
+}
+
 export async function declineInvitation(
   supabase: SupabaseClient,
   invitationId: string

@@ -41,6 +41,8 @@ import {
   softDeleteTeam,
   declineInvitation,
   resendInvitation,
+  sendInvitationEmail,
+  EMAIL_NOT_SENT_MESSAGE,
 } from '../lib/teams/teamClient';
 import { PLAN_LABELS } from '../lib/profiles/types';
 import { isWorkspacePagesBrightV1 } from '../lib/workspace/workspaceNav';
@@ -176,10 +178,16 @@ export const TeamSettingsPage: React.FC = () => {
     if (res.error) {
       setInviteError(res.error.message);
     } else if (res.data) {
-      setInviteSuccess(true);
       setInvitations((prev) => [res.data!, ...prev]);
       setInviteEmail('');
-      setTimeout(() => setInviteSuccess(false), 3000);
+      // The invitation is saved. Emailing it is a separate step that never blocks it.
+      const mail = await sendInvitationEmail(supabase, res.data.id);
+      if (mail.sent) {
+        setInviteSuccess(true);
+        setTimeout(() => setInviteSuccess(false), 3000);
+      } else {
+        setInviteError(EMAIL_NOT_SENT_MESSAGE);
+      }
     }
   };
 
@@ -297,6 +305,8 @@ export const TeamSettingsPage: React.FC = () => {
           if (supabase && selectedTeamId) {
             const res = await resendInvitation(supabase, invId);
             if (!res.error) {
+              const mail = await sendInvitationEmail(supabase, invId);
+              if (!mail.sent) setInviteError(EMAIL_NOT_SENT_MESSAGE);
               await loadTeamDetails(selectedTeamId);
             }
           }
