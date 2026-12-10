@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import {
-  canSend, invitationIsSendable, parseInput, roleLabelFor, teamDailyCapReached, withinMinGap,
+  PENDING_EXPIRY_MINUTES, canSend, invitationIsSendable, parseInput, roleLabelFor, teamDailyCapReached, withinMinGap,
 } from '../../supabase/functions/send-team-invitation/policy';
 import { sendInvitationEmail, EMAIL_NOT_SENT_MESSAGE } from '../src/lib/teams/teamClient';
 import { readFileSync } from 'node:fs';
@@ -71,5 +71,26 @@ describe('client send', () => {
     const f = readFileSync(new URL('../../supabase/functions/send-team-invitation/index.ts', import.meta.url), 'utf8');
     const logs = f.split('\n').filter((l) => l.includes('console.'));
     for (const l of logs) { expect(l).not.toMatch(/apiKey|EMAIL_API_KEY|email|from\b/i); }
+  });
+});
+
+describe('v2: overlapping sends', () => {
+  const fn = readFileSync(new URL('../../supabase/functions/send-team-invitation/index.ts', import.meta.url), 'utf8');
+  it('pending claim expires after 10 minutes', () => {
+    expect(PENDING_EXPIRY_MINUTES).toBe(10);
+  });
+  it('function claims a pending row before it sends, and refuses on a unique violation', () => {
+    expect(fn.indexOf("result: 'pending'")).toBeGreaterThan(-1);
+    expect(fn.indexOf("result: 'pending'")).toBeLessThan(fn.indexOf("fetch('https://api.resend.com/emails'"));
+    expect(fn).toContain("'23505'");
+    expect(fn).toContain("pending_expired");
+  });
+  it('limits are checked after the claim and exclude the claim row', () => {
+    expect(fn.indexOf("result: 'pending'")).toBeLessThan(fn.indexOf('withinMinGap('));
+    expect(fn).toContain(".neq('id', logId)");
+  });
+  it('page ignores repeat clicks on resend while one is in flight', () => {
+    const src = readFileSync(new URL('../src/pages/TeamSettingsPage.tsx', import.meta.url), 'utf8');
+    expect(src).toContain('resendingRef.current.has(invId)');
   });
 });

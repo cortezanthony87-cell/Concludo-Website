@@ -1,6 +1,8 @@
 // Pure rules for send-team-invitation. No Deno or network imports, so they can be unit tested.
 export const MIN_GAP_MINUTES = 10;
 export const MAX_PER_TEAM_PER_DAY = 20;
+/** A 'pending' send claim older than this is released, so a crashed send cannot block a resend. */
+export const PENDING_EXPIRY_MINUTES = 10;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

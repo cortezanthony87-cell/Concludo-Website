@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Users,
@@ -71,6 +71,7 @@ export const TeamSettingsPage: React.FC = () => {
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<'admin' | 'member' | 'viewer'>('member');
   const [inviting, setInviting] = useState(false);
+  const resendingRef = useRef<Set<string>>(new Set());
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [inviteSuccess, setInviteSuccess] = useState(false);
 
@@ -303,11 +304,18 @@ export const TeamSettingsPage: React.FC = () => {
         }}
         onResendInvite={async (invId) => {
           if (supabase && selectedTeamId) {
-            const res = await resendInvitation(supabase, invId);
-            if (!res.error) {
-              const mail = await sendInvitationEmail(supabase, invId);
-              if (!mail.sent) setInviteError(EMAIL_NOT_SENT_MESSAGE);
-              await loadTeamDetails(selectedTeamId);
+            // One send per invitation at a time: ignore repeat clicks while one is in flight.
+            if (resendingRef.current.has(invId)) return;
+            resendingRef.current.add(invId);
+            try {
+              const res = await resendInvitation(supabase, invId);
+              if (!res.error) {
+                const mail = await sendInvitationEmail(supabase, invId);
+                if (!mail.sent) setInviteError(EMAIL_NOT_SENT_MESSAGE);
+                await loadTeamDetails(selectedTeamId);
+              }
+            } finally {
+              resendingRef.current.delete(invId);
             }
           }
         }}

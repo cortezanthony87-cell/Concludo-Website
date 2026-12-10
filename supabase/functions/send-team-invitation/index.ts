@@ -4,7 +4,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 import { buildInvitationEmail } from './invitationEmail.ts';
 import {
-  canSend, formatExpiry, invitationIsSendable, parseInput, roleLabelFor,
+  PENDING_EXPIRY_MINUTES, canSend, formatExpiry, invitationIsSendable, parseInput, roleLabelFor,
   teamDailyCapReached, withinMinGap,
 } from './policy.ts';
 
@@ -79,27 +79,48 @@ Deno.serve(async (req) => {
       return reply(req, 503, 'email_not_configured');
     }
 
-    // Limits, from the send log (service role only).
+    // Claim a send slot first. A partial unique index allows one 'pending' row per invitation,
+    // so two overlapping calls cannot both send. Pending rows older than the expiry are released.
+    const staleBefore = new Date(now.getTime() - PENDING_EXPIRY_MINUTES * 60 * 1000).toISOString();
+    await service.from('team_invitation_email_log')
+      .update({ result: 'failed', error_code: 'pending_expired' })
+      .eq('invitation_id', invitationId).eq('result', 'pending').lt('sent_at', staleBefore);
+
+    const { data: claim, error: claimErr } = await service
+      .from('team_invitation_email_log')
+      .insert({ invitation_id: invitationId, team_id: inv.team_id, sent_by: userId, result: 'pending' })
+      .select('id').maybeSingle();
+    if (claimErr || !claim) {
+      const busy = claimErr?.code === '23505';
+      console.log(JSON.stringify({ invitation_id: invitationId, result: busy ? 'send_in_progress' : 'error' }));
+      return busy ? reply(req, 429, 'rate_limited') : reply(req, 500, 'server_error');
+    }
+    const logId: string = claim.id;
+    const release = async () => { await service.from('team_invitation_email_log').delete().eq('id', logId); };
+
+    // Limits, from the send log (service role only). Checked after the claim, excluding this row.
     const { data: last } = await service
       .from('team_invitation_email_log').select('sent_at')
-      .eq('invitation_id', invitationId).eq('result', 'sent')
+      .eq('invitation_id', invitationId).eq('result', 'sent').neq('id', logId)
       .order('sent_at', { ascending: false }).limit(1).maybeSingle();
     if (withinMinGap(last?.sent_at ?? null, now)) {
+      await release();
       console.log(JSON.stringify({ invitation_id: invitationId, result: 'rate_limited_invitation' }));
       return reply(req, 429, 'rate_limited');
     }
     const since = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
     const { count } = await service
       .from('team_invitation_email_log').select('id', { count: 'exact', head: true })
-      .eq('team_id', inv.team_id).gte('sent_at', since);
+      .eq('team_id', inv.team_id).gte('sent_at', since).neq('id', logId);
     if (teamDailyCapReached(count ?? 0)) {
+      await release();
       console.log(JSON.stringify({ invitation_id: invitationId, result: 'rate_limited_team' }));
       return reply(req, 429, 'rate_limited');
     }
 
     // Team name and role come from the database, never from the request.
     const { data: team } = await service.from('teams').select('name').eq('id', inv.team_id).maybeSingle();
-    if (!team?.name) return reply(req, 500, 'server_error');
+    if (!team?.name) { await release(); return reply(req, 500, 'server_error'); }
     const mail = buildInvitationEmail({
       teamName: team.name,
       roleLabel: roleLabelFor(inv.role),
@@ -130,10 +151,9 @@ Deno.serve(async (req) => {
       errorCode = 'network';
     }
 
-    await service.from('team_invitation_email_log').insert({
-      invitation_id: invitationId, team_id: inv.team_id, sent_by: userId,
-      result, provider_message_id: messageId, error_code: errorCode,
-    });
+    await service.from('team_invitation_email_log')
+      .update({ result, provider_message_id: messageId, error_code: errorCode, sent_at: new Date().toISOString() })
+      .eq('id', logId);
     console.log(JSON.stringify({ invitation_id: invitationId, result }));
     return result === 'sent' ? reply(req, 200) : reply(req, 502, 'send_failed');
   } catch {
