@@ -135,17 +135,19 @@ export async function getPredictiveAnalysis(
     .is('deleted_at', null);
 
   if (options.scope === 'organization' && options.scopeId) {
+    // v40 rev: own actions plus Shared actions only. Another member's Personal actions are never read.
     if (orgTeamIds.length > 0 && orgMemberIds.length > 0) {
-      actionsQuery = actionsQuery.or(`team_id.in.(${orgTeamIds.join(',')}),user_id.in.(${orgMemberIds.join(',')})`);
+      actionsQuery = actionsQuery.or(`user_id.eq.${options.userId},and(ownership_type.eq.team,team_id.in.(${orgTeamIds.join(',')})),and(ownership_type.eq.team,user_id.in.(${orgMemberIds.join(',')}))`);
     } else if (orgTeamIds.length > 0) {
-      actionsQuery = actionsQuery.in('team_id', orgTeamIds);
+      actionsQuery = actionsQuery.or(`user_id.eq.${options.userId},and(ownership_type.eq.team,team_id.in.(${orgTeamIds.join(',')}))`);
     } else if (orgMemberIds.length > 0) {
-      actionsQuery = actionsQuery.in('user_id', orgMemberIds);
+      actionsQuery = actionsQuery.or(`user_id.eq.${options.userId},and(ownership_type.eq.team,user_id.in.(${orgMemberIds.join(',')}))`);
     } else {
       actionsQuery = actionsQuery.eq('user_id', options.userId);
     }
   } else if (options.scope === 'team' && options.scopeId) {
-    actionsQuery = actionsQuery.eq('team_id', options.scopeId);
+    // v40: team scope reads Shared actions only (second safeguard; the database policy is the first).
+    actionsQuery = actionsQuery.eq('team_id', options.scopeId).eq('ownership_type', 'team');
   } else {
     actionsQuery = actionsQuery.eq('user_id', options.userId);
   }

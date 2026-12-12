@@ -1,4 +1,5 @@
 import { SupabaseClient } from '@supabase/supabase-js';
+import { resolveSaveOwnership } from './actionVisibility';
 import { ActionRecord, CreateActionInput, UpdateActionInput, ActionStatus, ActionPriority, PRIORITY_RANK } from './types';
 import { isActionOverdue } from '../intel/actionStatus';
 import { logTeamActivity } from '../teams/teamClient';
@@ -106,21 +107,22 @@ export async function saveAction(
       ? 'not_started'
       : (input.status || 'not_started');
 
-    // Determine ownership and team_id if not explicitly provided
-    let ownershipType = input.ownership_type || (input.team_id ? 'team' : 'personal');
-    let teamId = input.team_id || null;
+    // v40: every action is Personal unless the owner explicitly chooses Shared,
+    // and Shared is only possible on a project that belongs to a team.
+    // Nothing is shared automatically any more.
+    const wantsShared = input.visibility === 'shared' || input.ownership_type === 'team';
+    let ownershipType: 'personal' | 'team' = 'personal';
+    let teamId: string | null = null;
 
-    if (!input.team_id && input.project_id) {
+    if (wantsShared && input.project_id) {
       const { data: proj } = await supabase
         .from('projects')
         .select('ownership_type, team_id')
         .eq('id', input.project_id)
         .maybeSingle();
-
-      if (proj && proj.ownership_type === 'team' && proj.team_id) {
-        ownershipType = 'team';
-        teamId = proj.team_id;
-      }
+      const resolved = resolveSaveOwnership('shared', proj);
+      ownershipType = resolved.ownership_type;
+      teamId = resolved.team_id;
     }
 
     const { data, error } = await supabase

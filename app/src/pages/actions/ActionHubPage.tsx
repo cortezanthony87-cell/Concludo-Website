@@ -23,6 +23,15 @@ import {
   PRIORITY_LABELS,
 } from '../../lib/actions/types';
 import { approveCandidate, dismissCandidate, fetchCandidates } from '../../lib/actions/actionCandidates';
+import {
+  ActionHubScope,
+  ActionVisibility,
+  SHARE_ASSIGNEE_CONFIRM,
+  filterActionsByScope,
+  setActionVisibility,
+  visibilityLabel,
+  visibilityOf,
+} from '../../lib/actions/actionVisibility';
 import { calculateActionBuckets, getActionBucket } from '../../lib/actions/actionBuckets';
 import { parsePlanFields, sourceLabel, isUnclearTitle, summarisePlans, matchesPlanFilter, buildPlanContext, effectiveStage, relatedRow } from '../../lib/actions/actionPlans';
 import { melbourneToday, effectiveStatus } from '../../lib/intel/actionStatus';
@@ -81,7 +90,9 @@ export const ActionHubPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   // Scope & Tab state
-  const [scope, setScope] = useState<'my' | 'all'>('my');
+  const [scope, setScope] = useState<ActionHubScope>('my');
+  const [candidateVisibility, setCandidateVisibility] = useState<ActionVisibility>('personal');
+  const [reviewHasTeamProject, setReviewHasTeamProject] = useState(false);
   const [activeTab, setActiveTab] = useState<string>('my');
   const [activeSummaryFilter, setActiveSummaryFilter] = useState<SummaryFilterKey>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -328,6 +339,33 @@ export const ActionHubPage: React.FC = () => {
   // Suggestions state
   const [candidates, setCandidates] = useState<CandidateSuggestion[]>([]);
   const [selectedCandidateIds, setSelectedCandidateIds] = useState<Record<string, boolean>>({});
+
+  // v40: the Personal or Shared choice is offered only when a candidate's project has a team.
+  useEffect(() => {
+    if (!showReviewPanel) return;
+    const projectIds = Array.from(
+      new Set(candidates.map((c: any) => (c.rawCandidate || c).project_id).filter(Boolean))
+    ) as string[];
+    if (projectIds.length === 0) {
+      setReviewHasTeamProject(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase
+        .from('projects')
+        .select('id, ownership_type, team_id')
+        .in('id', projectIds);
+      if (!cancelled) {
+        setReviewHasTeamProject(
+          (data || []).some((p: any) => p.ownership_type === 'team' && !!p.team_id)
+        );
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [showReviewPanel, candidates, supabase]);
 
   const now = useMemo(() => new Date(), []);
   const todayStr = useMemo(() => melbourneToday(now), [now]);
@@ -733,9 +771,7 @@ export const ActionHubPage: React.FC = () => {
   };
   // Compute metrics
   const bucketCounts = useMemo(() => {
-    const scopedActions = scope === 'my' && user?.id
-      ? actions.filter((a) => a.user_id === user.id || a.assigned_user_id === user.id)
-      : actions;
+    const scopedActions = filterActionsByScope(actions, scope, user?.id);
     return calculateActionBuckets(scopedActions, now);
   }, [actions, scope, user?.id, now]);
 
@@ -743,7 +779,7 @@ export const ActionHubPage: React.FC = () => {
     setActiveSummaryFilter(filterKey);
     if (!filterKey) {
       if (['overdue', 'due_today', 'upcoming', 'unscheduled', 'completed'].includes(activeTab)) {
-        setActiveTab(scope === 'my' ? 'my' : 'all');
+        setActiveTab(scope);
       }
       return;
     }
@@ -761,9 +797,7 @@ export const ActionHubPage: React.FC = () => {
     let list = actions;
 
     // Scope filter
-    if (scope === 'my' && user?.id) {
-      list = list.filter((a) => a.user_id === user.id || a.assigned_user_id === user.id);
-    }
+    list = filterActionsByScope(list, scope, user?.id);
 
     // Filter by activeSummaryFilter or activeTab
     const effectiveFilter =
@@ -826,7 +860,7 @@ export const ActionHubPage: React.FC = () => {
   }, [actions, scope, user?.id, activeTab, searchQuery, now, todayStr, planFilter, planCtx, recentOnly]);
 
   const planSummaries = useMemo(() => {
-    const visible = scope === 'my' && user?.id ? actions.filter((a) => a.user_id === user.id || a.assigned_user_id === user.id) : actions;
+    const visible = filterActionsByScope(actions, scope, user?.id);
     return summarisePlans(visible as any, now);
   }, [actions, scope, user?.id, now]);
 
@@ -837,6 +871,7 @@ export const ActionHubPage: React.FC = () => {
     if (activeSummaryFilter === 'pending') return 'Pending';
     if (activeTab === 'my') return 'My Actions';
     if (activeTab === 'all') return 'All permitted actions';
+    if (activeTab === 'team') return 'Team actions';
     if (activeTab === 'due_today') return 'Due today';
     if (activeTab === 'overdue') return 'Overdue';
     if (activeTab === 'upcoming') return 'Upcoming';
@@ -847,7 +882,7 @@ export const ActionHubPage: React.FC = () => {
 
   const currentFilterDesc = useMemo(() => {
     const parts: string[] = [];
-    if (activeTab === 'my' || activeTab === 'all') {
+    if (activeTab === 'my' || activeTab === 'all' || activeTab === 'team') {
       parts.push('all statuses');
     } else {
       parts.push(currentViewLabel.toLowerCase());
@@ -1111,7 +1146,7 @@ export const ActionHubPage: React.FC = () => {
             Action Command Hub
           </h1>
           <div className="ach-note">
-            Scope: {scope === 'my' ? 'My Actions' : 'All permitted actions'}. Timezone: Australia/Melbourne.
+            Scope: {scope === 'my' ? 'My Actions' : scope === 'team' ? 'Team actions (shared only)' : 'All permitted actions'}. Timezone: Australia/Melbourne.
             Showing live verified records.
           </div>
         </div>
@@ -1125,10 +1160,10 @@ export const ActionHubPage: React.FC = () => {
           </button>
           <button
             className="ach-btn-secondary"
-            onClick={() => setScope(scope === 'my' ? 'all' : 'my')}
+            onClick={() => setScope(scope === 'my' ? 'team' : scope === 'team' ? 'all' : 'my')}
             aria-label="Toggle action scope"
           >
-            {scope === 'my' ? 'My Actions ▾' : 'All permitted actions ▾'}
+            {scope === 'my' ? 'My Actions ▾' : scope === 'team' ? 'Team actions ▾' : 'All permitted actions ▾'}
           </button>
           <button
             className="ach-btn-primary"
@@ -1380,6 +1415,16 @@ export const ActionHubPage: React.FC = () => {
           }}
         >
           All permitted actions
+        </button>
+        <button
+          className={activeTab === 'team' && !activeSummaryFilter ? 'active' : ''}
+          onClick={() => {
+            setActiveTab('team');
+            setScope('team');
+            setActiveSummaryFilter(null);
+          }}
+        >
+          Team actions
         </button>
         <button
           className={activeTab === 'due_today' || activeSummaryFilter === 'due_today' ? 'active' : ''}
@@ -1790,7 +1835,38 @@ export const ActionHubPage: React.FC = () => {
                         <div className="ach-od-line">&#9888; Overdue</div>
                       )}
                     </td>
-                    <td>{row.assigned_user_name || row.owner_name || 'Anthony'}</td>
+                    <td>
+                      {row.assigned_user_name || row.owner_name || 'Anthony'}
+                      <div className="ach-note" data-testid="action-visibility-label">
+                        {visibilityLabel(row)}
+                        {row.user_id === user?.id && (row.team_id || row.projects?.team_id) && (
+                          <>
+                            {' '}
+                            <button
+                              type="button"
+                              className="ach-btn-secondary"
+                              style={{ padding: '0 6px', fontSize: '11px' }}
+                              onClick={async () => {
+                                const next: ActionVisibility = visibilityOf(row) === 'shared' ? 'personal' : 'shared';
+                                if (
+                                  next === 'shared' &&
+                                  (row.assigned_user_name || row.assigned_user_id) &&
+                                  row.assigned_user_id !== user?.id &&
+                                  !window.confirm(SHARE_ASSIGNEE_CONFIRM)
+                                ) {
+                                  return;
+                                }
+                                const { error: visErr } = await setActionVisibility(supabase, row.id, next);
+                                if (visErr) showToast(`Could not change visibility: ${visErr.message}`);
+                                else await loadActions();
+                              }}
+                            >
+                              {visibilityOf(row) === 'shared' ? 'Make personal' : 'Share with team'}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </td>
                     <td>{row.due_date ? row.due_date : 'Unscheduled'}</td>
                     <td>{row.projects?.title || row.projects?.project_name || 'Internal'}</td>
                     <td>{sourceLabel(row as any)}</td>
@@ -2304,6 +2380,22 @@ export const ActionHubPage: React.FC = () => {
             );
           })}
 
+          {reviewHasTeamProject && (
+            <div className="ach-note" style={{ marginTop: '12px' }}>
+              <label>
+                Save as{' '}
+                <select
+                  value={candidateVisibility}
+                  onChange={(e) => setCandidateVisibility(e.target.value as ActionVisibility)}
+                  aria-label="Save actions as Personal or Shared"
+                >
+                  <option value="personal">Personal (only you)</option>
+                  <option value="shared">Shared with your team</option>
+                </select>
+              </label>
+              {' '}Applies only to actions in team projects. Default is Personal.
+            </div>
+          )}
           <div style={{ display: 'flex', gap: '8px', marginTop: '16px' }}>
             <button
               className="ach-btn-primary"
@@ -2316,7 +2408,7 @@ export const ActionHubPage: React.FC = () => {
                 let savedCount = 0;
                 const alreadyIn: string[] = [];
                 for (const c of toSave) {
-                  const res = await approveCandidate(supabase, c.rawCandidate || c);
+                  const res = await approveCandidate(supabase, c.rawCandidate || c, { visibility: candidateVisibility });
                   if (res?.error?.code === 'duplicate') alreadyIn.push(c.title || 'Untitled');
                   else if (!res?.error) savedCount += 1;
                 }

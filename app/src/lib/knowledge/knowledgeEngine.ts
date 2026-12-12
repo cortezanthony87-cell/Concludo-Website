@@ -106,12 +106,14 @@ export class KnowledgeEngine {
       .is('deleted_at', null);
 
     if (teamId) {
-      actionsQuery = actionsQuery.eq('team_id', teamId);
+      // v40: team scope reads Shared actions only (second safeguard; the database policy is the first).
+      actionsQuery = actionsQuery.eq('team_id', teamId).eq('ownership_type', 'team');
     } else if (organizationId) {
+      // v40 rev: own actions plus Shared actions only. Another member's Personal actions are never read.
       if (orgTeamIds.length > 0) {
-        actionsQuery = actionsQuery.or(`user_id.in.(${orgUserIds.join(',')}),team_id.in.(${orgTeamIds.join(',')})`);
+        actionsQuery = actionsQuery.or(`user_id.eq.${userId},and(ownership_type.eq.team,user_id.in.(${orgUserIds.join(',')})),and(ownership_type.eq.team,team_id.in.(${orgTeamIds.join(',')}))`);
       } else {
-        actionsQuery = actionsQuery.in('user_id', orgUserIds);
+        actionsQuery = actionsQuery.or(`user_id.eq.${userId},and(ownership_type.eq.team,user_id.in.(${orgUserIds.join(',')}))`);
       }
     } else {
       actionsQuery = actionsQuery.eq('user_id', userId);

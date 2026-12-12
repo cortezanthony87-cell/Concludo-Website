@@ -248,7 +248,7 @@ async function executeDecisionFollowup(params: AgentRunParams, client: any): Pro
 async function executeActionAccountability(params: AgentRunParams, client: any): Promise<AgentRunResult> {
   let query = client.from('action_tracker').select('*').is('deleted_at', null);
   if (params.teamId) {
-    query = query.eq('team_id', params.teamId);
+    query = query.eq('team_id', params.teamId).eq('ownership_type', 'team'); // v40: Shared only
   } else {
     query = query.eq('user_id', params.userId);
   }
@@ -308,11 +308,11 @@ async function executeProjectIntelligence(params: AgentRunParams, client: any): 
 
   if (params.organizationId) {
     projectQuery = projectQuery.eq('organization_id', params.organizationId);
-    actionQuery = actionQuery.eq('organization_id', params.organizationId);
+    actionQuery = actionQuery.eq('organization_id', params.organizationId).eq('ownership_type', 'team'); // v40: Shared only
     decisionQuery = decisionQuery.eq('organization_id', params.organizationId);
   } else if (params.teamId) {
     projectQuery = projectQuery.eq('team_id', params.teamId);
-    actionQuery = actionQuery.eq('team_id', params.teamId);
+    actionQuery = actionQuery.eq('team_id', params.teamId).eq('ownership_type', 'team'); // v40: Shared only
     decisionQuery = decisionQuery.eq('team_id', params.teamId);
   } else {
     projectQuery = projectQuery.eq('user_id', params.userId);
@@ -405,7 +405,7 @@ async function executeRiskMonitoring(params: AgentRunParams, client: any): Promi
   let projectQuery = client.from('projects').select('*').is('deleted_at', null);
 
   if (params.teamId) {
-    actionQuery = actionQuery.eq('team_id', params.teamId);
+    actionQuery = actionQuery.eq('team_id', params.teamId).eq('ownership_type', 'team'); // v40: Shared only
     decisionQuery = decisionQuery.eq('team_id', params.teamId);
     projectQuery = projectQuery.eq('team_id', params.teamId);
   } else {
@@ -479,7 +479,7 @@ async function executeReportGeneration(params: AgentRunParams, client: any): Pro
 
   if (params.teamId) {
     projectQuery = projectQuery.eq('team_id', params.teamId);
-    actionQuery = actionQuery.eq('team_id', params.teamId);
+    actionQuery = actionQuery.eq('team_id', params.teamId).eq('ownership_type', 'team'); // v40: Shared only
     decisionQuery = decisionQuery.eq('team_id', params.teamId);
   } else {
     projectQuery = projectQuery.eq('user_id', params.userId);

@@ -55,7 +55,8 @@ export class DigitalTwinEngine {
     if (teamId) {
       projectQuery = projectQuery.eq('team_id', teamId);
       decisionQuery = decisionQuery.eq('team_id', teamId);
-      actionQuery = actionQuery.eq('team_id', teamId);
+      // v40: team scope reads Shared actions only (second safeguard; the database policy is the first).
+      actionQuery = actionQuery.eq('team_id', teamId).eq('ownership_type', 'team');
       workflowQuery = workflowQuery.eq('team_id', teamId);
       knowledgeQuery = knowledgeQuery.eq('team_id', teamId);
       lessonsQuery = lessonsQuery.eq('team_id', teamId);
@@ -66,7 +67,8 @@ export class DigitalTwinEngine {
       if (teamIds.length > 0) {
         projectQuery = projectQuery.in('team_id', teamIds);
         decisionQuery = decisionQuery.in('team_id', teamIds);
-        actionQuery = actionQuery.in('team_id', teamIds);
+        // v40: organisation team scope reads Shared actions only (second safeguard; the database policy is the first).
+        actionQuery = actionQuery.in('team_id', teamIds).eq('ownership_type', 'team');
       } else {
         projectQuery = projectQuery.eq('user_id', userId);
         decisionQuery = decisionQuery.eq('user_id', userId);

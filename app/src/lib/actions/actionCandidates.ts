@@ -224,6 +224,7 @@ export async function approveCandidate(
     source_type: candidate.source_type || 'candidate_approved',
     source_id: candidate.source_id || null,
     source_url: candidate.source_excerpt || null,
+    visibility: overrides?.visibility === 'shared' ? 'shared' : 'personal',
     approval_state: 'approved_from_candidate',
     approved_by: userId,
     approved_at: new Date().toISOString(),

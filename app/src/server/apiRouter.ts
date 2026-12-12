@@ -31,6 +31,7 @@ import {
   fetchWorkflowApprovals,
   respondToApproval,
 } from '../lib/workflows/workflowService';
+import { checkScopeMembership } from './scopeMembership';
 import { getPredictiveAnalysis } from '../lib/predictive/predictiveService';
 import {
   createExecutiveBriefing,
@@ -1237,6 +1238,12 @@ export async function handleApiRequest(
               return { status: 400, headers: jsonHeaders, body: { error: 'agent_type_required' } };
             }
 
+            // v40: the caller must belong to the team or organisation it names (the agent reads run with the service role). Fails closed.
+            const scopeCheck = await checkScopeMembership(adminClient, authenticatedUserId, { teamId, organizationId });
+            if (!scopeCheck.ok) {
+              return { status: scopeCheck.status, headers: jsonHeaders, body: { error: scopeCheck.error } };
+            }
+
             const result = await runAgent({
               agentType,
               userId: authenticatedUserId,
@@ -1278,6 +1285,11 @@ export async function handleApiRequest(
             const { agentType, memoryKey, memoryValue, teamId, organizationId } = req.body || {};
             if (!agentType || !memoryKey) {
               return { status: 400, headers: jsonHeaders, body: { error: 'invalid_memory_payload' } };
+            }
+            // v40: memory may only be written against a team or organisation the caller belongs to. Fails closed.
+            const memoryScopeCheck = await checkScopeMembership(adminClient, authenticatedUserId, { teamId, organizationId });
+            if (!memoryScopeCheck.ok) {
+              return { status: memoryScopeCheck.status, headers: jsonHeaders, body: { error: memoryScopeCheck.error } };
             }
             const record = await setAgentMemory({
               agentType,
@@ -2537,10 +2549,10 @@ export async function handleApiRequest(
           let aQuery = adminClient.from('action_tracker').select('id, due_date, status').is('deleted_at', null);
           if (requestedTeamId) {
             pQuery = pQuery.eq('team_id', requestedTeamId);
-            aQuery = aQuery.eq('team_id', requestedTeamId);
+            aQuery = aQuery.eq('team_id', requestedTeamId).eq('ownership_type', 'team'); // v40: Shared only
           } else if (requestedOrgId) {
             pQuery = pQuery.eq('organization_id', requestedOrgId);
-            aQuery = aQuery.eq('organization_id', requestedOrgId);
+            aQuery = aQuery.eq('organization_id', requestedOrgId).eq('ownership_type', 'team'); // v40: Shared only
           } else {
             pQuery = pQuery.eq('user_id', authenticatedUserId);
             aQuery = aQuery.eq('user_id', authenticatedUserId);

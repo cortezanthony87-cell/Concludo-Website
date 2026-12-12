@@ -88,6 +88,8 @@ export interface CreateActionInput {
   source_output_id?: string | null;
   ownership_type?: 'personal' | 'team';
   team_id?: string | null;
+  /** v40: Personal unless the owner explicitly chooses Shared (team projects only). */
+  visibility?: 'personal' | 'shared';
   assigned_user_id?: string | null;
   assigned_user_name?: string | null;
   priority?: ActionPriority | null;

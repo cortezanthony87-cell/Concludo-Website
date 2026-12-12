@@ -166,10 +166,10 @@ export class StrategicService {
     let aQuery = client.from('action_tracker').select('id, due_date, status').is('deleted_at', null);
     if (teamId) {
       pQuery = pQuery.eq('team_id', teamId);
-      aQuery = aQuery.eq('team_id', teamId);
+      aQuery = aQuery.eq('team_id', teamId).eq('ownership_type', 'team'); // v40: Shared only
     } else if (organizationId) {
       pQuery = pQuery.eq('organization_id', organizationId);
-      aQuery = aQuery.eq('organization_id', organizationId);
+      aQuery = aQuery.eq('organization_id', organizationId).eq('ownership_type', 'team'); // v40: Shared only
     } else {
       pQuery = pQuery.eq('user_id', userId);
       aQuery = aQuery.eq('user_id', userId);
