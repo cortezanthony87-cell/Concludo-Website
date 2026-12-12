@@ -26,12 +26,18 @@ import { approveCandidate, dismissCandidate, fetchCandidates } from '../../lib/a
 import {
   ActionHubScope,
   ActionVisibility,
+  ACTION_HUB_SCOPE_OPTIONS,
+  DEFAULT_ACTION_HUB_SCOPE,
   SHARE_ASSIGNEE_CONFIRM,
   filterActionsByScope,
+  isActionHubScope,
+  scopeOption,
+  scopeUsesTeamPicker,
   setActionVisibility,
   visibilityLabel,
   visibilityOf,
 } from '../../lib/actions/actionVisibility';
+import { fetchUserTeams } from '../../lib/teams/teamClient';
 import { calculateActionBuckets, getActionBucket } from '../../lib/actions/actionBuckets';
 import { parsePlanFields, sourceLabel, isUnclearTitle, summarisePlans, matchesPlanFilter, buildPlanContext, effectiveStage, relatedRow } from '../../lib/actions/actionPlans';
 import { melbourneToday, effectiveStatus } from '../../lib/intel/actionStatus';
@@ -74,6 +80,8 @@ interface CandidateSuggestion {
   createdAt?: string | null;
 }
 
+const ALL_STATUSES_TAB = 'all_statuses';
+
 export const ActionHubPage: React.FC = () => {
   const navigate = useNavigate();
   const { supabase, user, profile } = useAuth();
@@ -90,10 +98,29 @@ export const ActionHubPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
 
   // Scope & Tab state
-  const [scope, setScope] = useState<ActionHubScope>('my');
+  // The selected view is remembered for this browser tab session.
+  const [scope, setScopeState] = useState<ActionHubScope>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('concludo_action_hub_scope');
+      return isActionHubScope(saved) ? saved : DEFAULT_ACTION_HUB_SCOPE;
+    } catch {
+      return DEFAULT_ACTION_HUB_SCOPE;
+    }
+  });
+  const setScope = useCallback((next: ActionHubScope) => {
+    setScopeState(next);
+    try {
+      window.sessionStorage.setItem('concludo_action_hub_scope', next);
+    } catch {
+      /* storage unavailable: the choice is kept in memory only */
+    }
+  }, []);
+  const [userTeams, setUserTeams] = useState<{ id: string; name: string }[]>([]);
+  const [teamFilter, setTeamFilter] = useState<string>('all');
+  const teamFilterId = scopeUsesTeamPicker(scope) ? teamFilter : 'all';
   const [candidateVisibility, setCandidateVisibility] = useState<ActionVisibility>('personal');
   const [reviewHasTeamProject, setReviewHasTeamProject] = useState(false);
-  const [activeTab, setActiveTab] = useState<string>('my');
+  const [activeTab, setActiveTab] = useState<string>(ALL_STATUSES_TAB);
   const [activeSummaryFilter, setActiveSummaryFilter] = useState<SummaryFilterKey>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [planFilter, setPlanFilter] = useState<{ planKey: string; stage?: string | null } | null>(null);
@@ -315,6 +342,19 @@ export const ActionHubPage: React.FC = () => {
   }, []);
 
   // Close open dropdown when clicking outside
+  // Teams the user belongs to, for the optional team picker (shown for 2 or more).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data } = await fetchUserTeams(supabase);
+      if (cancelled || !data) return;
+      setUserTeams(data.map((t) => ({ id: t.id, name: t.name })).sort((a, b) => a.name.localeCompare(b.name)));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, user?.id]);
+
   useEffect(() => {
     const handleGlobalClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
@@ -771,15 +811,15 @@ export const ActionHubPage: React.FC = () => {
   };
   // Compute metrics
   const bucketCounts = useMemo(() => {
-    const scopedActions = filterActionsByScope(actions, scope, user?.id);
+    const scopedActions = filterActionsByScope(actions, scope, user?.id, teamFilterId);
     return calculateActionBuckets(scopedActions, now);
-  }, [actions, scope, user?.id, now]);
+  }, [actions, scope, teamFilterId, user?.id, now]);
 
   const handleSelectSummaryFilter = (filterKey: SummaryFilterKey) => {
     setActiveSummaryFilter(filterKey);
     if (!filterKey) {
       if (['overdue', 'due_today', 'upcoming', 'unscheduled', 'completed'].includes(activeTab)) {
-        setActiveTab(scope);
+        setActiveTab(ALL_STATUSES_TAB);
       }
       return;
     }
@@ -797,7 +837,7 @@ export const ActionHubPage: React.FC = () => {
     let list = actions;
 
     // Scope filter
-    list = filterActionsByScope(list, scope, user?.id);
+    list = filterActionsByScope(list, scope, user?.id, teamFilterId);
 
     // Filter by activeSummaryFilter or activeTab
     const effectiveFilter =
@@ -857,32 +897,29 @@ export const ActionHubPage: React.FC = () => {
     }
 
     return list;
-  }, [actions, scope, user?.id, activeTab, searchQuery, now, todayStr, planFilter, planCtx, recentOnly]);
+  }, [actions, scope, teamFilterId, user?.id, activeTab, searchQuery, now, todayStr, planFilter, planCtx, recentOnly]);
 
   const planSummaries = useMemo(() => {
-    const visible = filterActionsByScope(actions, scope, user?.id);
+    const visible = filterActionsByScope(actions, scope, user?.id, teamFilterId);
     return summarisePlans(visible as any, now);
-  }, [actions, scope, user?.id, now]);
+  }, [actions, scope, teamFilterId, user?.id, now]);
 
   const currentViewLabel = useMemo(() => {
     if (activeSummaryFilter === 'in_progress') return 'In progress';
     if (activeSummaryFilter === 'waiting') return 'Waiting';
     if (activeSummaryFilter === 'blocked') return 'Blocked';
     if (activeSummaryFilter === 'pending') return 'Pending';
-    if (activeTab === 'my') return 'My Actions';
-    if (activeTab === 'all') return 'All permitted actions';
-    if (activeTab === 'team') return 'Team actions';
     if (activeTab === 'due_today') return 'Due today';
     if (activeTab === 'overdue') return 'Overdue';
     if (activeTab === 'upcoming') return 'Upcoming';
     if (activeTab === 'unscheduled') return 'Unscheduled';
     if (activeTab === 'completed') return 'Completed';
-    return 'Action Command Hub';
-  }, [activeTab]);
+    return scopeOption(scope).label;
+  }, [activeTab, activeSummaryFilter, scope]);
 
   const currentFilterDesc = useMemo(() => {
     const parts: string[] = [];
-    if (activeTab === 'my' || activeTab === 'all' || activeTab === 'team') {
+    if (activeTab === ALL_STATUSES_TAB) {
       parts.push('all statuses');
     } else {
       parts.push(currentViewLabel.toLowerCase());
@@ -1137,6 +1174,19 @@ export const ActionHubPage: React.FC = () => {
     return slices;
   }, [bucketCounts, CIR, GAP]);
 
+  // Status tabs: clicking the active tab again returns to all statuses
+  // (the old scope tabs used to do this reset).
+  const toggleStatusTab = (key: 'due_today' | 'overdue' | 'upcoming' | 'unscheduled' | 'completed') => {
+    const isActive = activeTab === key || activeSummaryFilter === key;
+    setActiveTab(isActive ? ALL_STATUSES_TAB : key);
+    setActiveSummaryFilter(isActive ? null : key);
+  };
+
+  const scopeMeta = scopeOption(scope);
+  const pickedTeam = scopeUsesTeamPicker(scope) ? userTeams.find((t) => t.id === teamFilter) : undefined;
+  const viewingTitle = `Viewing: ${scopeMeta.label}${pickedTeam ? `, ${pickedTeam.name}` : ''}`;
+  const viewingDescription = scopeMeta.description;
+
   return (
     <div className="ach-container">
       {/* Top Header */}
@@ -1145,25 +1195,53 @@ export const ActionHubPage: React.FC = () => {
           <h1 className="ach-heading" style={{ fontSize: '24px' }}>
             Action Command Hub
           </h1>
-          <div className="ach-note">
-            Scope: {scope === 'my' ? 'My Actions' : scope === 'team' ? 'Team actions (shared only)' : 'All permitted actions'}. Timezone: Australia/Melbourne.
-            Showing live verified records.
+          <div className="ach-view" aria-live="polite">
+            <div className="ach-view-title" title={viewingTitle}>
+              <b>{viewingTitle}</b>
+            </div>
+            <div className="ach-view-desc" title={viewingDescription}>
+              {viewingDescription}
+            </div>
+            <div className="ach-note ach-view-tz">
+              Timezone: Australia/Melbourne. Showing live verified records.
+            </div>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
+        <div className="ach-top-actions">
+          <select
+            className="ach-scope-select"
+            aria-label="Choose which actions to view"
+            value={scope}
+            onChange={(e) => setScope(e.target.value as ActionHubScope)}
+          >
+            {ACTION_HUB_SCOPE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+          {userTeams.length >= 2 && (
+            <select
+              className="ach-scope-select ach-team-select"
+              aria-label="Choose which team to view"
+              value={teamFilter}
+              onChange={(e) => setTeamFilter(e.target.value)}
+              disabled={!scopeUsesTeamPicker(scope)}
+            >
+              <option value="all">Team: All my teams</option>
+              {userTeams.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {`Team: ${t.name}`}
+                </option>
+              ))}
+            </select>
+          )}
           <button
             className="ach-btn-secondary"
             onClick={() => setShowImportModal(true)}
             aria-label="Import action register from CSV"
           >
             Import register
-          </button>
-          <button
-            className="ach-btn-secondary"
-            onClick={() => setScope(scope === 'my' ? 'team' : scope === 'team' ? 'all' : 'my')}
-            aria-label="Toggle action scope"
-          >
-            {scope === 'my' ? 'My Actions ▾' : scope === 'team' ? 'Team actions ▾' : 'All permitted actions ▾'}
           </button>
           <button
             className="ach-btn-primary"
@@ -1397,77 +1475,32 @@ export const ActionHubPage: React.FC = () => {
       {/* Saved View Tabs */}
       <div className="ach-tabs">
         <button
-          className={activeTab === 'my' && !activeSummaryFilter ? 'active' : ''}
-          onClick={() => {
-            setActiveTab('my');
-            setScope('my');
-            setActiveSummaryFilter(null);
-          }}
-        >
-          My Actions
-        </button>
-        <button
-          className={activeTab === 'all' && !activeSummaryFilter ? 'active' : ''}
-          onClick={() => {
-            setActiveTab('all');
-            setScope('all');
-            setActiveSummaryFilter(null);
-          }}
-        >
-          All permitted actions
-        </button>
-        <button
-          className={activeTab === 'team' && !activeSummaryFilter ? 'active' : ''}
-          onClick={() => {
-            setActiveTab('team');
-            setScope('team');
-            setActiveSummaryFilter(null);
-          }}
-        >
-          Team actions
-        </button>
-        <button
           className={activeTab === 'due_today' || activeSummaryFilter === 'due_today' ? 'active' : ''}
-          onClick={() => {
-            setActiveTab('due_today');
-            setActiveSummaryFilter(activeSummaryFilter === 'due_today' ? null : 'due_today');
-          }}
+          onClick={() => toggleStatusTab('due_today')}
         >
           Due today
         </button>
         <button
           className={activeTab === 'overdue' || activeSummaryFilter === 'overdue' ? 'active' : ''}
-          onClick={() => {
-            setActiveTab('overdue');
-            setActiveSummaryFilter(activeSummaryFilter === 'overdue' ? null : 'overdue');
-          }}
+          onClick={() => toggleStatusTab('overdue')}
         >
           Overdue
         </button>
         <button
           className={activeTab === 'upcoming' || activeSummaryFilter === 'upcoming' ? 'active' : ''}
-          onClick={() => {
-            setActiveTab('upcoming');
-            setActiveSummaryFilter(activeSummaryFilter === 'upcoming' ? null : 'upcoming');
-          }}
+          onClick={() => toggleStatusTab('upcoming')}
         >
           Upcoming
         </button>
         <button
           className={activeTab === 'unscheduled' || activeSummaryFilter === 'unscheduled' ? 'active' : ''}
-          onClick={() => {
-            setActiveTab('unscheduled');
-            setActiveSummaryFilter(activeSummaryFilter === 'unscheduled' ? null : 'unscheduled');
-          }}
+          onClick={() => toggleStatusTab('unscheduled')}
         >
           Unscheduled
         </button>
         <button
           className={activeTab === 'completed' || activeSummaryFilter === 'completed' ? 'active' : ''}
-          onClick={() => {
-            setActiveTab('completed');
-            setActiveSummaryFilter(activeSummaryFilter === 'completed' ? null : 'completed');
-          }}
+          onClick={() => toggleStatusTab('completed')}
         >
           Completed
         </button>

@@ -117,9 +117,10 @@ describe('v40 Personal or Shared actions', () => {
 
   it('9. Hub wiring: explicit scope filter, Team actions tab, label and assignee confirm', () => {
     const hub = readFileSync(new URL('../src/pages/actions/ActionHubPage.tsx', import.meta.url), 'utf8');
-    expect(hub).toContain('filterActionsByScope(actions, scope, user?.id)');
+    expect(hub).toContain('filterActionsByScope(actions, scope, user?.id, teamFilterId)');
     expect(hub).not.toContain('a.user_id === user.id || a.assigned_user_id === user.id');
-    expect(hub).toContain('Team actions');
+    expect(hub).toContain('ACTION_HUB_SCOPE_OPTIONS');
+    expect(readFileSync(new URL('../src/lib/actions/actionVisibility.ts', import.meta.url), 'utf8')).toContain("label: 'Team actions'");
     expect(hub).toContain('action-visibility-label');
     expect(hub).toContain('SHARE_ASSIGNEE_CONFIRM');
     expect(SHARE_ASSIGNEE_CONFIRM).toBe("This shows the assignee's name to your team.");

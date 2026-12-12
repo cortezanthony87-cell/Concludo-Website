@@ -6,7 +6,36 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  * action's own team. Shared means ownership_type = 'team' with a team_id.
  */
 export type ActionVisibility = 'personal' | 'shared';
-export type ActionHubScope = 'my' | 'team' | 'all';
+export type ActionHubScope = 'my' | 'shared_by_me' | 'team' | 'all';
+
+export interface ActionHubScopeOption {
+  value: ActionHubScope;
+  label: string;
+  description: string;
+}
+
+/** The four Hub views, in menu order. Labels and descriptions are fixed text. */
+export const ACTION_HUB_SCOPE_OPTIONS: ActionHubScopeOption[] = [
+  { value: 'my', label: 'My actions', description: 'Actions you own. Personal ones are visible only to you.' },
+  { value: 'shared_by_me', label: 'Shared by me', description: 'Actions you have shared with your team.' },
+  { value: 'team', label: 'Team actions', description: 'Actions shared with your team, by you and by others.' },
+  { value: 'all', label: 'All permitted actions', description: 'Your own actions plus actions shared with you.' },
+];
+
+export const DEFAULT_ACTION_HUB_SCOPE: ActionHubScope = 'my';
+
+export function isActionHubScope(value: unknown): value is ActionHubScope {
+  return ACTION_HUB_SCOPE_OPTIONS.some((o) => o.value === value);
+}
+
+export function scopeOption(scope: ActionHubScope): ActionHubScopeOption {
+  return ACTION_HUB_SCOPE_OPTIONS.find((o) => o.value === scope) || ACTION_HUB_SCOPE_OPTIONS[0];
+}
+
+/** The team picker only applies to the Team and All views. */
+export function scopeUsesTeamPicker(scope: ActionHubScope): boolean {
+  return scope === 'team' || scope === 'all';
+}
 
 export const SHARE_ASSIGNEE_CONFIRM = "This shows the assignee's name to your team.";
 
@@ -43,21 +72,33 @@ export function resolveSaveOwnership(
 
 /**
  * Hub scopes. "my" filters user_id explicitly (it does not rely on RLS alone).
- * "team" shows shared team rows only. "all" is whatever the server permits.
+ * "shared_by_me" is my own rows that are Shared.
+ * "team" shows Shared team rows only, by anyone.
+ * "all" is whatever the server permits.
+ * teamId (optional) narrows the "team" and "all" views to one team. In "all" it
+ * keeps rows that are not Shared (the user's own Personal rows) and Shared rows
+ * of that team. A null or 'all' teamId means every team.
  */
 export function filterActionsByScope<T extends VisibilityShape>(
   actions: T[],
   scope: ActionHubScope,
-  currentUserId: string | null | undefined
+  currentUserId: string | null | undefined,
+  teamId?: string | null
 ): T[] {
+  const team = teamId && teamId !== 'all' ? teamId : null;
   if (scope === 'my') {
     if (!currentUserId) return [];
     return actions.filter((a) => a.user_id === currentUserId);
   }
-  if (scope === 'team') {
-    return actions.filter((a) => visibilityOf(a) === 'shared');
+  if (scope === 'shared_by_me') {
+    if (!currentUserId) return [];
+    return actions.filter((a) => a.user_id === currentUserId && visibilityOf(a) === 'shared');
   }
-  return actions;
+  if (scope === 'team') {
+    return actions.filter((a) => visibilityOf(a) === 'shared' && (!team || a.team_id === team));
+  }
+  if (!team) return actions;
+  return actions.filter((a) => visibilityOf(a) !== 'shared' || a.team_id === team);
 }
 
 /** Owner-only switch, done by the server function so it is audited. */
