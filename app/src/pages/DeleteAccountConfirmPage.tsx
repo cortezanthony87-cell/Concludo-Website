@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase/client';
 import {
   captureDeletionToken, confirmAccountDeletion, forgetDeletionToken, type ConfirmDeletionResult,
 } from '../lib/account/accountDeletionClient';
+import '../styles/delete-account-buttons.css';
 
 type Phase = 'ready' | 'working' | 'deleted' | 'blocked' | 'refused' | 'error';
 
@@ -70,8 +71,8 @@ export const DeleteAccountConfirmPage: React.FC = () => {
     {phase === 'blocked' && <p role="alert">Your account cannot be deleted yet. Check Billing or your team, then start again from Settings.</p>}
     {phase === 'refused' && <p role="alert">This link is not valid for this account, or it has expired. Nothing was changed. Start again from Settings.</p>}
     {phase === 'error' && <p role="alert">We could not complete this request. Nothing was changed. You can try again.</p>}
-    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-      <button type="button" className="btn-danger" disabled={phase === 'working' || phase === 'blocked' || phase === 'refused'} onClick={confirm}>
+    <div className="dacct-actions">
+      <button type="button" className="btn-secondary dacct-gold" aria-busy={phase === 'working'} disabled={phase === 'working' || phase === 'blocked' || phase === 'refused'} onClick={confirm}>
         {phase === 'working' ? 'Deleting...' : 'Yes, delete my account permanently'}
       </button>
       <Link to="/settings" className="btn-secondary">Cancel</Link>

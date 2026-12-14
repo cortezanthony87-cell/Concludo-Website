@@ -1,0 +1,65 @@
+/* Delete account feature: colour overrides for exactly two buttons.
+   Size, shape, font and padding come from the existing button class on the same element. */
+
+/* 1. Settings, delete panel opening button: solid red, white text.
+      #B42318 on #FFFFFF = 6.5:1 (needs 4.5:1). */
+.ws-btn2.dacct-red,
+.btn-secondary.dacct-red {
+  background: #B42318;
+  color: #FFFFFF;
+  border-color: #B42318;
+}
+.ws-btn2.dacct-red:hover:not(:disabled),
+.btn-secondary.dacct-red:hover:not(:disabled) {
+  background: #912018;
+  border-color: #912018;
+  color: #FFFFFF;
+}
+.ws-btn2.dacct-red:focus-visible,
+.btn-secondary.dacct-red:focus-visible {
+  outline: 2px solid #16263F;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px #FFFFFF;
+}
+
+/* 2. Confirm page, permanent delete button: brand gold with navy text, as the gold
+      "Update location and timezone" button (.ws-btn). Size comes from .btn-secondary, as Cancel.
+      #16263F on #E2B53C = 7.9:1. */
+.dacct-actions {
+  margin-top: 16px;
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: stretch;
+}
+.btn-secondary.dacct-gold {
+  background: #E2B53C;
+  color: #16263F;
+  border: 1px solid #E2B53C;
+  backdrop-filter: none;
+  text-align: center;
+}
+.btn-secondary.dacct-gold:hover:not(:disabled) {
+  background: #D4A732;
+  border-color: #D4A732;
+  color: #16263F;
+}
+.btn-secondary.dacct-gold:focus-visible {
+  outline: 2px solid #16263F;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px #FFFFFF;
+}
+.btn-secondary.dacct-gold:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+.btn-secondary.dacct-gold[aria-busy="true"]:disabled {
+  opacity: 1;
+  cursor: progress;
+  background: #D4A732;
+  border-color: #D4A732;
+}
+@media (max-width: 480px) {
+  .dacct-actions > .btn-secondary { flex: 1 1 100%; }
+}

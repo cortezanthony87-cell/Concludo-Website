@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { supabase } from '../../lib/supabase/client';
 import { requestAccountDeletion } from '../../lib/account/accountDeletionClient';
+import '../../styles/delete-account-buttons.css';
 
 type Skin = 'dark' | 'bright';
 type Phase = 'idle' | 'open' | 'sending' | 'sent' | 'blocked' | 'rate_limited' | 'not_configured' | 'error';
@@ -33,7 +34,7 @@ export const DeleteAccountPanel: React.FC<{ skin: Skin }> = ({ skin }) => {
       </p>
 
       {phase === 'idle' && (
-        <button type="button" className={quietBtn} onClick={() => setPhase('open')}>Delete my Concludo account</button>
+        <button type="button" className={`${quietBtn} dacct-red`} onClick={() => setPhase('open')}>Delete my Concludo account</button>
       )}
 
       {(phase === 'open' || phase === 'sending' || phase === 'error' || phase === 'rate_limited' || phase === 'not_configured') && (
