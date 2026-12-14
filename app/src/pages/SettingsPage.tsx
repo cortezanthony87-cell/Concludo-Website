@@ -23,6 +23,7 @@ import {
 import { updateUserLocation } from '../lib/profiles/profileClient';
 import { useAuth } from '../lib/auth/AuthContext';
 import { isWorkspacePagesBrightV1 } from '../lib/workspace/workspaceNav';
+import { DeleteAccountPanel } from '../components/account/DeleteAccountPanel';
 import { SettingsBrightView } from '../components/workspace/bright/SettingsBrightView';
 
 export const SettingsPage: React.FC = () => {
@@ -313,6 +314,8 @@ export const SettingsPage: React.FC = () => {
             </Link>
           </div>
         </div>
+
+        <DeleteAccountPanel skin="dark" />
 
         {/* GENERAL SETTINGS CARD */}
         <div className="content-card">

@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AuthProvider } from './lib/auth/AuthContext';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { PublicAuthRoute } from './components/PublicAuthRoute';
+import { DeleteAccountConfirmPage } from './pages/DeleteAccountConfirmPage';
 import { WorkspaceLayout } from './components/WorkspaceLayout';
 import { ScrollToTop } from './components/ScrollToTop';
 
@@ -155,6 +156,8 @@ export const App: React.FC = () => {
           }
         />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+        {/* Account deletion confirmation. Public so the token survives sign-in; it never deletes on page load. */}
+        <Route path="/account/delete" element={<DeleteAccountConfirmPage />} />
 
 
         {/* Checkout & Billing Routes (Accessible publicly or with auth) */}

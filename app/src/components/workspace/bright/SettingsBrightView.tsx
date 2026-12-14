@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { User } from '@supabase/supabase-js';
 import { UserProfile } from '../../../lib/profiles/types';
 import '../../../styles/workspace-pages-bright.css';
+import { DeleteAccountPanel } from '../../account/DeleteAccountPanel';
 
 export interface SettingsBrightViewProps {
   user: User | null;
@@ -220,6 +221,7 @@ export const SettingsBrightView: React.FC<SettingsBrightViewProps> = ({
             </div>
           </form>
         </div>
+        <DeleteAccountPanel skin="bright" />
       </div>
     </div>
   );

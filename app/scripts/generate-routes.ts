@@ -35,6 +35,7 @@ const routes = [
   'transcripts/new',
   'search',
   'account',
+  'account/delete',
   'settings',
   'settings/deleted',
   'decision-memory',
