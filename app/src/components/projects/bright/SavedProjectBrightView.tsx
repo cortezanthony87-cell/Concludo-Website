@@ -234,6 +234,7 @@ export const SavedProjectBrightView: React.FC<SavedProjectBrightViewProps> = ({
   const [newActionDue, setNewActionDue] = useState('');
   const [newActionPriority, setNewActionPriority] = useState('Medium');
   const [savingAction, setSavingAction] = useState(false);
+  const [addActionError, setAddActionError] = useState<string | null>(null);
 
   // New decision form state
   const [newDecisionTitle, setNewDecisionTitle] = useState('');
@@ -378,12 +379,15 @@ export const SavedProjectBrightView: React.FC<SavedProjectBrightViewProps> = ({
     e.preventDefault();
     if (!newActionTitle.trim() || !onCreateAction) return;
     setSavingAction(true);
+    setAddActionError(null);
     try {
       await onCreateAction(newActionTitle.trim(), newActionDue || null, newActionPriority);
       setNewActionTitle('');
       setNewActionDue('');
       setShowAddActionModal(false);
       await onRefreshData();
+    } catch (err: any) {
+      setAddActionError(err?.message || 'Could not save the action.');
     } finally {
       setSavingAction(false);
     }
@@ -1690,6 +1694,9 @@ export const SavedProjectBrightView: React.FC<SavedProjectBrightViewProps> = ({
                   </select>
                 </div>
               </div>
+              {addActionError && (
+                <p className="sp-note" role="alert" style={{ color: '#B42318', marginTop: '8px' }}>{addActionError}</p>
+              )}
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px' }}>
                 <button type="button" className="sp-btn2" onClick={() => setShowAddActionModal(false)}>
                   Cancel

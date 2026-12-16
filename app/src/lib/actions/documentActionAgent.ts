@@ -2,6 +2,7 @@ import { SupabaseClient } from '@supabase/supabase-js';
 import { analyseDocumentMode } from '../intelligence/documentExtractor';
 import { createCalendarItem } from '../calendar/calendarClient';
 import { toActionOrigin, computeContentHash, checkDuplicateBatch } from './actionImport';
+import { insertActionsSkippingDuplicates, skippedNote } from './duplicateGuard';
 
 export interface ExtractedDocumentAction {
   id: string;
@@ -132,6 +133,7 @@ export interface SaveDocumentImportResult {
   batchId: string;
   actionsCount: number;
   calendarCount: number;
+  skipped?: number;
   warning?: string;
   error?: string;
 }
@@ -207,22 +209,27 @@ export async function saveDocumentActionsToHub(
     };
   });
 
-  const { error: actionErr } = await supabase.from('action_tracker').insert(actionRecords);
-  if (actionErr) {
+  const { inserted: insertedRecords, skipped: skippedCount, error: actionErr } =
+    await insertActionsSkippingDuplicates(supabase, actionRecords);
+  if (actionErr && insertedRecords.length === 0) {
     return {
       success: false,
       batchId,
       actionsCount: 0,
       calendarCount: 0,
+      skipped: skippedCount,
       error: `Failed to insert actions: ${actionErr.message}`,
     };
   }
+  const insertedIds = new Set<string>(insertedRecords.map((r) => r.id as string));
 
   // 3. Calendar integration: add selected actions to Concludo Calendar
   let calendarCount = 0;
   const calendarEligible = payload.actions.filter((a) => {
     const effectiveDate = a.dueDate || payload.globalDateOverride;
-    return a.addToCalendar && effectiveDate && /^\d{4}-\d{2}-\d{2}$/.test(effectiveDate);
+    const savedId = actionIdMap.get(a.id);
+    // Rows skipped as duplicates were not saved, so they get no new calendar item.
+    return a.addToCalendar && effectiveDate && /^\d{4}-\d{2}-\d{2}$/.test(effectiveDate) && (!savedId || insertedIds.has(savedId));
   });
 
   for (const act of calendarEligible) {
@@ -254,11 +261,14 @@ export async function saveDocumentActionsToHub(
     }
   }
 
+  const note = skippedNote(skippedCount).trim();
+  const partial = actionErr ? `Stopped early: ${actionErr.message}` : '';
   return {
     success: true,
     batchId,
-    actionsCount: actionRecords.length,
+    actionsCount: insertedRecords.length,
     calendarCount,
-    warning,
+    skipped: skippedCount,
+    warning: [warning, note, partial].filter(Boolean).join(' ') || undefined,
   };
 }

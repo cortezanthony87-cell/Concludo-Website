@@ -1,4 +1,5 @@
 import { SupabaseClient } from '@supabase/supabase-js';
+import { insertActionsSkippingDuplicates, skippedNote } from './duplicateGuard';
 import Papa from 'papaparse';
 
 export interface ImportedActionRow {
@@ -110,7 +111,7 @@ export async function importActionBatch(
   projectId?: string | null,
   sourceFile = 'action_plan.csv',
   rawCsvText = ''
-): Promise<{ success: boolean; batchId: string; count: number; warning?: string; error?: string }> {
+): Promise<{ success: boolean; batchId: string; count: number; skipped?: number; warning?: string; error?: string }> {
   const batchId = crypto.randomUUID();
   const contentHash = await computeContentHash(rawCsvText || JSON.stringify(rows));
 
@@ -177,14 +178,19 @@ export async function importActionBatch(
     };
   });
 
-  const { error } = await supabase.from('action_tracker').insert(recordsToInsert);
-  if (error) {
-    try {
-      await supabase.from('import_batches').delete().eq('id', batchId);
-    } catch {}
-    return { success: false, batchId, count: 0, error: error.message };
+  const { inserted, skipped, error } = await insertActionsSkippingDuplicates(supabase, recordsToInsert);
+  if (error && inserted.length === 0) {
+    if (skipped === 0) {
+      try {
+        await supabase.from('import_batches').delete().eq('id', batchId);
+      } catch {}
+    }
+    return { success: false, batchId, count: 0, skipped, error: error.message };
   }
-  return { success: true, batchId, count: recordsToInsert.length, warning };
+  const note = skippedNote(skipped);
+  const partial = error ? ` Stopped early: ${error.message}` : '';
+  const combined = [warning, note.trim(), partial.trim()].filter(Boolean).join(' ') || undefined;
+  return { success: true, batchId, count: inserted.length, skipped, warning: combined };
 }
 
 export async function reverseImportBatch(

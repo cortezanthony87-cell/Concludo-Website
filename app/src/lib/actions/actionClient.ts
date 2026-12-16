@@ -1,4 +1,5 @@
 import { SupabaseClient } from '@supabase/supabase-js';
+import { ALREADY_IN_HUB_MESSAGE, isDuplicateIndexError } from './duplicateGuard';
 import { resolveSaveOwnership } from './actionVisibility';
 import { ActionRecord, CreateActionInput, UpdateActionInput, ActionStatus, ActionPriority, PRIORITY_RANK } from './types';
 import { isActionOverdue } from '../intel/actionStatus';
@@ -160,6 +161,11 @@ export async function saveAction(
       .single();
 
     if (error) {
+      if (isDuplicateIndexError(error)) {
+        const dupErr: any = new Error(ALREADY_IN_HUB_MESSAGE);
+        dupErr.code = 'duplicate';
+        return { data: null, error: dupErr };
+      }
       return { data: null, error: new Error(error.message) };
     }
 

@@ -1093,7 +1093,9 @@ export const ActionHubPage: React.FC = () => {
         all_day: createAllDay,
         status: 'not_started',
       });
-      if (!saveErr && data) {
+      if (saveErr) {
+        showToast(saveErr.message || 'Could not save the action.');
+      } else if (data) {
         setActions((prev) => [...prev, data].sort(compareActionsByPriorityAndDue));
 
         // Also create Calendar item if user checked "Also add a calendar reminder"

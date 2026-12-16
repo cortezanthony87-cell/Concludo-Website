@@ -1099,7 +1099,7 @@ export const ProjectDetailPage: React.FC = () => {
         onExtractOutputs={handleGenerateOutputs}
         onCreateAction={async (title, due, priority) => {
           if (!supabase || !id) return;
-          await saveAction(supabase, {
+          const quick = await saveAction(supabase, {
             project_id: id,
             action_title: title,
             due_date: due || undefined,
@@ -1109,6 +1109,7 @@ export const ProjectDetailPage: React.FC = () => {
             team_id: project?.team_id,
           });
           await loadActions();
+          if ((quick.error as any)?.code === 'duplicate') throw quick.error;
         }}
         onCreateDecision={async (title, summary, reasoning, date) => {
           if (!supabase || !id) return;
