@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import type { User, Session, SupabaseClient } from '@supabase/supabase-js';
 import { getSupabaseBrowserClient } from '../supabase/client';
 import { getAuthErrorMessage } from './authErrors';
+import { isRecoverySessionToken } from './recoveryGate';
 import type { UserProfile } from '../profiles/types';
 import {
   fetchUserProfile,
@@ -411,6 +412,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (password.length < 8) {
       return {
         error: new Error('Password is too weak. Please choose a password with at least 8 characters.'),
+      };
+    }
+
+    // Only a session that came from an emailed recovery link may set a password here.
+    if (!isRecoverySessionToken(session?.access_token)) {
+      return {
+        error: new Error('Password changes need an emailed link. Go to Settings and choose Change password.'),
       };
     }
 

@@ -4,6 +4,7 @@ import { User } from '@supabase/supabase-js';
 import { UserProfile } from '../../../lib/profiles/types';
 import '../../../styles/workspace-pages-bright.css';
 import { DeleteAccountPanel } from '../../account/DeleteAccountPanel';
+import { ChangePasswordPanel } from '../../account/ChangePasswordPanel';
 
 export interface SettingsBrightViewProps {
   user: User | null;
@@ -221,6 +222,7 @@ export const SettingsBrightView: React.FC<SettingsBrightViewProps> = ({
             </div>
           </form>
         </div>
+        <ChangePasswordPanel skin="bright" />
         <DeleteAccountPanel skin="bright" />
       </div>
     </div>

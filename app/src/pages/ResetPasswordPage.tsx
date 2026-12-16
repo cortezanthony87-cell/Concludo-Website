@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Lock, ArrowRight, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { useAuth } from '../lib/auth/AuthContext';
 import { getAuthErrorMessage } from '../lib/auth/authErrors';
+import { isRecoverySessionToken, clearRecoveryMarker } from '../lib/auth/recoveryGate';
+import { supabase } from '../lib/supabase/client';
 
 export const ResetPasswordPage: React.FC = () => {
   const navigate = useNavigate();
-  const { updatePassword, session } = useAuth();
+  const { updatePassword, session, loading: authLoading } = useAuth();
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -34,6 +36,9 @@ export const ResetPasswordPage: React.FC = () => {
       setErrorMessage('This password reset link is invalid or has expired. Please request a new password reset.');
     }
   }, []);
+
+  // A normal signed-in session (not from an emailed link) cannot use this page.
+  const normalSession = !!session && !isRecoverySessionToken(session.access_token) && !isSuccess;
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -74,8 +79,14 @@ export const ResetPasswordPage: React.FC = () => {
       return;
     }
 
+    // Leave no stray session: end the recovery session on this device. The emailed link is single use.
+    clearRecoveryMarker();
+    try { await supabase.client.auth.signOut({ scope: 'local' }); } catch { /* ignore */ }
     setIsSuccess(true);
   };
+
+  if (authLoading) return null;
+  if (normalSession) return <Navigate to="/settings" replace />;
 
   return (
     <div className="auth-page-container">
@@ -138,15 +149,15 @@ export const ResetPasswordPage: React.FC = () => {
               Password updated successfully
             </h2>
             <p style={{ color: '#94a3b8', fontSize: '0.92rem', marginBottom: '24px', lineHeight: 1.6 }}>
-              Your password has been changed. You can now access your workspace.
+              Your password has been changed. Sign in with your new password.
             </p>
             <button
               type="button"
               className="btn-gold"
               style={{ width: '100%' }}
-              onClick={() => navigate('/dashboard', { replace: true })}
+              onClick={() => navigate('/login', { replace: true })}
             >
-              <span>Continue to Dashboard</span>
+              <span>Go to log in</span>
               <ArrowRight size={18} />
             </button>
           </div>

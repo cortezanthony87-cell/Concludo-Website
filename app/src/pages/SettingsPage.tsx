@@ -24,6 +24,7 @@ import { updateUserLocation } from '../lib/profiles/profileClient';
 import { useAuth } from '../lib/auth/AuthContext';
 import { isWorkspacePagesBrightV1 } from '../lib/workspace/workspaceNav';
 import { DeleteAccountPanel } from '../components/account/DeleteAccountPanel';
+import { ChangePasswordPanel } from '../components/account/ChangePasswordPanel';
 import { SettingsBrightView } from '../components/workspace/bright/SettingsBrightView';
 
 export const SettingsPage: React.FC = () => {
@@ -315,6 +316,7 @@ export const SettingsPage: React.FC = () => {
           </div>
         </div>
 
+        <ChangePasswordPanel skin="dark" />
         <DeleteAccountPanel skin="dark" />
 
         {/* GENERAL SETTINGS CARD */}
