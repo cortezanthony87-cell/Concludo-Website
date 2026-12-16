@@ -72,18 +72,13 @@ describe('Action Command Hub Calendar Auto-fill, Floating Scrollbar and Edit Mod
     expect(cssSource).toContain('.ach-cal-linked-badge');
   });
 
-  it('5. verifies floating sticky horizontal scrollbar is defined with sync handlers', () => {
+  it('5. the fixed floating horizontal scrollbar is no longer rendered; the table keeps its own scrollbar (Hub timeline picker)', () => {
     expect(pageSource).toContain('tableWrapperRef');
-    expect(pageSource).toContain('ach-floating-scrollbar-thumb');
-    expect(pageSource).toContain('handleThumbPointerDown');
-    expect(pageSource).toContain('showFloatingScroll');
-    expect(pageSource).toContain('ach-floating-scrollbar');
     expect(pageSource).toContain('handleTableScroll');
-    expect(pageSource).toContain('handleTableScroll');
-    expect(pageSource).toContain('isDraggingThumb');
-    expect(cssSource).toContain('.ach-floating-scrollbar');
-    expect(cssSource).toContain('position: fixed');
-    expect(cssSource).toContain('bottom: 0');
+    expect(pageSource).not.toContain('className="ach-floating-scrollbar"');
+    expect(pageSource).not.toContain('ach-floating-scrollbar-thumb"');
+    expect(cssSource).toContain('.ach-table-wrapper');
+    expect(cssSource).toContain('overflow-x: auto');
   });
 
   it('5b. verifies table layout is fixed with shortened column gaps and wrapped titles', () => {

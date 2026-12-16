@@ -977,3 +977,84 @@
 .main-content-area:has(.ach-container) {
   overflow-x: clip;
 }
+
+
+/* Timeline report picks (Action Hub). Selection is in page state only. */
+.ach-tl-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  min-height: 0;
+  margin: 0 0 8px;
+}
+.ach-tl-bar:empty {
+  display: none;
+}
+.ach-tl-note {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+  border: 1px solid #E8D9A6;
+  background: #FFF6D8;
+  color: #5C4308;
+}
+.ach-tl-note-ready {
+  background: #EAF6E1;
+  border-color: #B9DDA3;
+  color: #2D5A16;
+}
+.ach-tl-note-max {
+  background: #FFEFC2;
+  border-color: #E2B53C;
+  color: #5C4308;
+}
+.ach-tl-clear {
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 13px;
+  color: #16263F;
+  text-decoration: underline;
+  cursor: pointer;
+  margin-left: auto;
+}
+.ach-tl-clear:focus-visible,
+.ach-ddm-tl:focus-visible {
+  outline: 2px solid #16263F;
+  outline-offset: 2px;
+}
+.ach-ddm-sep {
+  height: 1px;
+  margin: 6px 4px;
+  background: #E4E9F1;
+}
+.ach-ddm-tl {
+  font-weight: 600;
+  background: #FFF6D8;
+  border-radius: 6px;
+}
+tr.ach-tl-picked > td,
+.ach-row-card.ach-tl-picked {
+  background: #FFFBEE;
+}
+.ach-ddb.ach-ddb-tl {
+  background: #E2B53C;
+  color: #16263F;
+  border-color: #BC8A1C;
+  font-weight: 600;
+}
+.ach-tl-line {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #7A5A0C;
+}
+.ach-tl-line-card {
+  display: inline-block;
+  margin: 0 0 0 6px;
+}

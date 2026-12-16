@@ -465,7 +465,7 @@ export const ActionTimelinePopover: React.FC<ActionTimelinePopoverProps> = ({
       </div>
 
       <p style={{ margin: '0 0 16px', fontSize: '12px', color: '#5A6478', lineHeight: 1.45 }}>
-        Builds a six-slide timeline from the actions in your current view and filters.
+        Builds a six-slide timeline from the actions you picked.
       </p>
 
       {errorMessage && (

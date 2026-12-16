@@ -69,8 +69,13 @@ describe('Action Timeline PowerPoint Export (Tasklet Brief v1)', () => {
     // Verify clicking button opens popover and does not call setActiveTab
     const btnIdx = hubSource.indexOf('className="ach-timeline-btn ach-timeline-btn-desktop"');
     const btnSnippet = hubSource.slice(btnIdx, timelineIdx + 100);
-    expect(btnSnippet).toContain('setIsTimelineOpen');
+    // Hub timeline picker: the click now calls handleTimelineGenerateClick, which opens the popover.
+    expect(btnSnippet).toContain('handleTimelineGenerateClick');
     expect(btnSnippet).not.toContain('setActiveTab');
+    const hStart = hubSource.indexOf('const handleTimelineGenerateClick');
+    const handlerSnippet = hubSource.slice(hStart, hStart + 700);
+    expect(handlerSnippet).toContain('setIsTimelineOpen');
+    expect(handlerSnippet).not.toContain('setActiveTab');
   });
 
   it('T2: Panel count, view, filters, and date range logic', () => {

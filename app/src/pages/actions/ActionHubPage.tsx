@@ -4,6 +4,15 @@ import { useAuth } from '../../lib/auth/AuthContext';
 import { useFeatureAccess } from '../../lib/permissions/usePermissions';
 import { isActionTimelineFeatureFlagEnabled } from '../../lib/outputs/timeline/featureFlag';
 import { ActionTimelinePopover } from '../../components/actions/ActionTimelinePopover';
+import {
+  togglePick,
+  timelineSelectionNote,
+  blockedGenerateNote,
+  resolvePickedActions,
+  TIMELINE_MESSAGES,
+  TIMELINE_MIN_PICKS,
+  canGenerateTimeline,
+} from '../../lib/actions/timelineSelection';
 import { ActionHubSummary, SummaryFilterKey } from '../../components/actions/ActionHubSummary';
 import { isActionHubSummaryV2Enabled } from '../../lib/actions/actionHubSummaryFlag';
 import {
@@ -89,6 +98,9 @@ export const ActionHubPage: React.FC = () => {
   const showTimelineButton = isActionTimelineFeatureFlagEnabled(user, profile);
   const isSummaryV2 = isActionHubSummaryV2Enabled(user, profile);
   const [isTimelineOpen, setIsTimelineOpen] = useState(false);
+  // Timeline report picks live in this page only. They are never saved and never change a status.
+  const [timelinePickedIds, setTimelinePickedIds] = useState<string[]>([]);
+  const [timelineNotice, setTimelineNotice] = useState<string | null>(null);
   const timelineTriggerRef = React.useRef<HTMLButtonElement | null>(null);
   const mobileTimelineTriggerRef = React.useRef<HTMLButtonElement | null>(null);
   const [activeTimelineTrigger, setActiveTimelineTrigger] = useState<'desktop' | 'mobile'>('desktop');
@@ -930,6 +942,43 @@ export const ActionHubPage: React.FC = () => {
     return parts.join(', ');
   }, [activeTab, currentViewLabel, searchQuery]);
 
+  const timelinePickedActions = useMemo(
+    () => resolvePickedActions(actions, timelinePickedIds),
+    [actions, timelinePickedIds]
+  );
+  const timelinePickedSet = useMemo(() => new Set(timelinePickedActions.map((a) => a.id)), [timelinePickedActions]);
+  const timelinePickCount = timelinePickedActions.length;
+  const timelineNote = timelineNotice ?? timelineSelectionNote(timelinePickCount);
+
+  const handleTimelinePick = (id: string) => {
+    const result = togglePick(timelinePickedActions.map((a) => a.id), id);
+    setTimelinePickedIds(result.ids);
+    setTimelineNotice(result.refused ? TIMELINE_MESSAGES.max : null);
+    setOpenMenu(null);
+  };
+
+  const handleTimelineClear = () => {
+    setTimelinePickedIds([]);
+    setTimelineNotice(null);
+    setIsTimelineOpen(false);
+  };
+
+  const handleTimelineGenerateClick = (trigger: 'desktop' | 'mobile') => {
+    setActiveTimelineTrigger(trigger);
+    const blocked = blockedGenerateNote(timelinePickCount);
+    if (blocked) {
+      setIsTimelineOpen(false);
+      setTimelineNotice(blocked);
+      return;
+    }
+    setTimelineNotice(null);
+    if (!canExportTimeline) {
+      showToast('Timeline PowerPoint is included in Pro.');
+      return;
+    }
+    setIsTimelineOpen((prev) => (trigger === 'mobile' ? true : !prev));
+  };
+
   // Attach scroll listener once displayedActions is available
   useEffect(() => {
     checkScroll();
@@ -1514,21 +1563,14 @@ export const ActionHubPage: React.FC = () => {
               className="ach-timeline-btn ach-timeline-btn-desktop"
               onClick={(e) => {
                 e.stopPropagation();
-                if (displayedActions.length === 0) return;
-                setActiveTimelineTrigger('desktop');
-                if (!canExportTimeline) {
-                  showToast('Timeline PowerPoint is included in Pro.');
-                  return;
-                }
-                setIsTimelineOpen((prev) => !prev);
+                handleTimelineGenerateClick('desktop');
               }}
-              disabled={displayedActions.length === 0}
               title={
-                displayedActions.length === 0
-                  ? 'No actions in this view'
-                  : !canExportTimeline
+                !canExportTimeline
                   ? 'Timeline PowerPoint is included in Pro.'
-                  : 'Generate timeline PowerPoint'
+                  : canGenerateTimeline(timelinePickCount)
+                  ? 'Generate timeline PowerPoint from your picked actions'
+                  : TIMELINE_MESSAGES.none
               }
               aria-haspopup="dialog"
               aria-expanded={isTimelineOpen}
@@ -1575,9 +1617,9 @@ export const ActionHubPage: React.FC = () => {
               isOpen={isTimelineOpen}
               onClose={() => setIsTimelineOpen(false)}
               triggerRef={activeTimelineTrigger === 'mobile' ? mobileTimelineTriggerRef : timelineTriggerRef}
-              actions={displayedActions}
-              viewName={currentViewLabel}
-              filterDescription={currentFilterDesc}
+              actions={timelinePickedActions}
+              viewName="Picked actions"
+              filterDescription="chosen in the Action Hub"
               supabase={supabase}
               userId={user?.id}
               canExportTimeline={canExportTimeline}
@@ -1593,6 +1635,30 @@ export const ActionHubPage: React.FC = () => {
           Review suggestions <b className="ach-pill ach-pill-me" style={{ marginLeft: '4px' }}>{candidates.length}</b>
         </button>
       </div>
+
+      {/* Timeline report selection note (status region, announced to screen readers) */}
+      {showTimelineButton && (
+        <div className="ach-tl-bar" role="status" aria-live="polite" data-testid="timeline-selection-bar">
+          {timelineNote && (
+            <span
+              className={`ach-tl-note ${
+                timelineNotice === TIMELINE_MESSAGES.max
+                  ? 'ach-tl-note-max'
+                  : canGenerateTimeline(timelinePickCount) && !timelineNotice
+                  ? 'ach-tl-note-ready'
+                  : 'ach-tl-note-warn'
+              }`}
+            >
+              {timelineNote}
+            </span>
+          )}
+          {timelinePickCount > 0 && (
+            <button type="button" className="ach-tl-clear" onClick={handleTimelineClear}>
+              Clear selection
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Toolbar */}
       <div className="ach-tb">
@@ -1610,22 +1676,13 @@ export const ActionHubPage: React.FC = () => {
             ref={mobileTimelineTriggerRef}
             type="button"
             className="ach-btn-secondary ach-mobile-timeline-btn"
-            onClick={() => {
-              if (displayedActions.length === 0) return;
-              setActiveTimelineTrigger('mobile');
-              if (!canExportTimeline) {
-                showToast('Timeline PowerPoint is included in Pro.');
-                return;
-              }
-              setIsTimelineOpen(true);
-            }}
-            disabled={displayedActions.length === 0}
+            onClick={() => handleTimelineGenerateClick('mobile')}
             title={
-              displayedActions.length === 0
-                ? 'No actions in this view'
-                : !canExportTimeline
+              !canExportTimeline
                 ? 'Timeline PowerPoint is included in Pro.'
-                : undefined
+                : canGenerateTimeline(timelinePickCount)
+                ? undefined
+                : TIMELINE_MESSAGES.none
             }
           >
             Generate timeline (PowerPoint)
@@ -1706,6 +1763,7 @@ export const ActionHubPage: React.FC = () => {
                 return (
                   <tr
                     key={row.id}
+                    className={timelinePickedSet.has(row.id) ? 'ach-tl-picked' : undefined}
                     style={{
                       position: (isDotsMenuOpen || isPriorityMenuOpen || isStatusMenuOpen) ? 'relative' : undefined,
                       zIndex: (isDotsMenuOpen || isPriorityMenuOpen || isStatusMenuOpen) ? 110 : undefined,
@@ -1809,7 +1867,7 @@ export const ActionHubPage: React.FC = () => {
                     <td style={{ overflow: 'visible', width: '135px' }}>
                       <div className="ach-dd" style={{ position: 'relative', zIndex: isStatusMenuOpen ? 120 : 1 }}>
                         <button
-                          className="ach-ddb"
+                          className={`ach-ddb${timelinePickedSet.has(row.id) ? ' ach-ddb-tl' : ''}`}
                           aria-haspopup="listbox"
                           aria-expanded={isStatusMenuOpen}
                           disabled={!canEdit.allowed}
@@ -1863,9 +1921,35 @@ export const ActionHubPage: React.FC = () => {
                                 </div>
                               );
                             })}
+                            {showTimelineButton && (
+                              <>
+                                <div className="ach-ddm-sep" role="separator" />
+                                <div
+                                  role="option"
+                                  aria-selected={timelinePickedSet.has(row.id)}
+                                  tabIndex={0}
+                                  className="ach-ddm-item ach-ddm-tl"
+                                  data-testid="timeline-pick-item"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleTimelinePick(row.id);
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter' || e.key === ' ') {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      handleTimelinePick(row.id);
+                                    }
+                                  }}
+                                >
+                                  {timelinePickedSet.has(row.id) ? 'Remove from timeline report' : 'Build with timeline report'}
+                                </div>
+                              </>
+                            )}
                           </div>
                         )}
                       </div>
+                      {timelinePickedSet.has(row.id) && <div className="ach-tl-line">In timeline report</div>}
                       {isOverdue && row.status !== 'completed' && (
                         <div className="ach-od-line">&#9888; Overdue</div>
                       )}
@@ -2025,53 +2109,6 @@ export const ActionHubPage: React.FC = () => {
         </table>
       </div>
 
-      {/* Floating Sticky Horizontal Scrollbar (Pointer-captured hardware mouse tracking) */}
-      {showFloatingScroll && (
-        <div
-          className="ach-floating-scrollbar"
-          style={{
-            position: 'fixed',
-            bottom: 0,
-            left: `${floatingScrollPos.left}px`,
-            width: `${floatingScrollPos.width}px`,
-            height: '14px',
-            background: 'rgba(235, 240, 247, 0.96)',
-            borderTop: '1px solid #D8E1EC',
-            boxShadow: '0 -2px 10px rgba(11, 27, 61, 0.12)',
-            zIndex: 95,
-            cursor: 'pointer',
-            userSelect: 'none',
-            display: 'flex',
-            alignItems: 'center',
-            padding: 0,
-            overflow: 'hidden',
-          }}
-          onPointerDown={handleTrackPointerDown}
-          onWheel={handleTrackWheel}
-          aria-label="Table horizontal scrollbar"
-        >
-          <div
-            className="ach-floating-scrollbar-thumb"
-            style={{
-              position: 'absolute',
-              top: '2px',
-              left: `${thumbLeft}px`,
-              width: `${thumbWidth}px`,
-              height: '10px',
-              borderRadius: '5px',
-              background: '#7A89A0',
-              cursor: 'grab',
-            }}
-            onPointerDown={handleThumbPointerDown}
-            role="scrollbar"
-            aria-valuenow={Math.round(tableScrollLeft)}
-            aria-valuemin={0}
-            aria-valuemax={Math.round(maxScrollLeft)}
-            aria-orientation="horizontal"
-          />
-        </div>
-      )}
-
       {/* Mobile Card List (< 768px and 390px viewport) */}
       <div className="ach-mobile-cards">
         {displayedActions.map((row, rowIdx) => {
@@ -2099,7 +2136,7 @@ export const ActionHubPage: React.FC = () => {
 
           return (
             <div
-              className="ach-row-card"
+              className={`ach-row-card${timelinePickedSet.has(row.id) ? ' ach-tl-picked' : ''}`}
               key={row.id}
               style={{
                 position: (isDotsMenuOpen || isPriorityMenuOpen || isStatusMenuOpen) ? 'relative' : undefined,
@@ -2160,7 +2197,7 @@ export const ActionHubPage: React.FC = () => {
                 </div>
                 <div className="ach-dd" style={{ position: 'relative', zIndex: isStatusMenuOpen ? 120 : 1 }}>
                   <button
-                    className="ach-ddb"
+                    className={`ach-ddb${timelinePickedSet.has(row.id) ? ' ach-ddb-tl' : ''}`}
                     aria-haspopup="listbox"
                     aria-expanded={isStatusMenuOpen}
                     disabled={!canEdit.allowed}
@@ -2211,10 +2248,36 @@ export const ActionHubPage: React.FC = () => {
                           {stText}
                         </div>
                       ))}
+                      {showTimelineButton && (
+                        <>
+                          <div className="ach-ddm-sep" role="separator" />
+                          <div
+                            role="option"
+                            aria-selected={timelinePickedSet.has(row.id)}
+                            tabIndex={0}
+                            className="ach-ddm-item ach-ddm-tl"
+                            data-testid="timeline-pick-item"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleTimelinePick(row.id);
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                handleTimelinePick(row.id);
+                              }
+                            }}
+                          >
+                            {timelinePickedSet.has(row.id) ? 'Remove from timeline report' : 'Build with timeline report'}
+                          </div>
+                        </>
+                      )}
                     </div>
                   )}
                 </div>
                 <span className="ach-tag">{row.due_date || 'Unscheduled'}</span>
+                {timelinePickedSet.has(row.id) && <span className="ach-tl-line ach-tl-line-card">In timeline report</span>}
                 {linkedCalendarIds.has(row.id) && (
                   <span className="ach-cal-linked-badge">
                     <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ marginRight: '3px' }}>
