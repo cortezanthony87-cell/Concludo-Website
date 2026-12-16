@@ -19,7 +19,8 @@ import {
 const W = 13.333;
 const H = 7.5;
 const LOGO_ASPECT = 2261 / 885;
-const SHADOW = { type: 'outer' as const, blur: 6, offset: 2, angle: 90, color: '16263F', opacity: 0.18 };
+// A fresh object on every use. pptxgenjs rewrites the shadow object it is given (blur and offset are multiplied into EMU units in place), so a shared constant grows with each shape until the numbers overflow and PowerPoint cannot read the file.
+const shadow = () => ({ type: 'outer' as const, blur: 6, offset: 2, angle: 90, color: '16263F', opacity: 0.18 });
 
 // Road geometry bezier control points
 const ROAD_MAP = [{ x: -0.5, y: 6.6 }, { x: 4.4, y: 6.45 }, { x: 8.6, y: 4.35 }, { x: 13.9, y: 2.55 }];
@@ -315,7 +316,7 @@ export async function renderTimelinePptx(
         rectRadius: 0.12,
         fill: { color: C.white },
         line: { color: C.hair, width: 0.75 },
-        shadow: SHADOW,
+        shadow: shadow(),
       });
       s.addShape(pptx.ShapeType.rect, {
         x: x + 0.16,
@@ -363,7 +364,7 @@ export async function renderTimelinePptx(
         h: r * 2,
         fill: { color: (STATUS as any)[k].color },
         line: { color: C.white, width: 2 },
-        shadow: SHADOW,
+        shadow: shadow(),
       });
     });
 
@@ -414,7 +415,7 @@ export async function renderTimelinePptx(
         h: 0.22,
         fill: { color: col },
         line: { color: C.white, width: 2 },
-        shadow: SHADOW,
+        shadow: shadow(),
       });
       s.addShape(pptx.ShapeType.ellipse, {
         x: x - 0.29,
@@ -423,7 +424,7 @@ export async function renderTimelinePptx(
         h: 0.58,
         fill: { color: col },
         line: { color: C.white, width: 2.5 },
-        shadow: SHADOW,
+        shadow: shadow(),
       });
       s.addText(String(i + 1).padStart(2, '0'), {
         x: x - 0.29,
@@ -548,7 +549,7 @@ export async function renderTimelinePptx(
       rectRadius: 0.1,
       fill: { color: C.white },
       line: { color: C.hair, width: 0.75 },
-      shadow: SHADOW,
+      shadow: shadow(),
     });
 
     // Week columns
@@ -895,7 +896,7 @@ export async function renderTimelinePptx(
         rectRadius: 0.12,
         fill: { color: C.white },
         line: { color: C.hair, width: 0.75 },
-        shadow: SHADOW,
+        shadow: shadow(),
       });
       s.addShape(pptx.ShapeType.rect, {
         x: x + 0.3,
@@ -1014,7 +1015,7 @@ export async function renderTimelinePptx(
       rectRadius: 0.37,
       fill: { color: C.white },
       line: { color: C.hair, width: 0.75 },
-      shadow: SHADOW,
+      shadow: shadow(),
     });
 
     let cx = bx;
@@ -1171,6 +1172,17 @@ export async function sanitizePptxPackageBlob(rawBlob: Blob): Promise<Blob> {
     let ct = await ctFile.async('string');
     ct = ct.replace(/<Override PartName="\/ppt\/slideMasters\/slideMaster([2-9]|\d{2,})\.xml"[^>]*\/>/g, '');
     zip.file('[Content_Types].xml', ct);
+  }
+  // Safety net: remove characters XML 1.0 forbids (a stray NUL or control character in an action title makes PowerPoint refuse the file),
+  // and refuse to hand over a package whose numbers are not valid (for example "Infinity" or "1.2e+30" in a shadow).
+  const partNames = Object.keys(zip.files).filter((n) => /^ppt\/.*\.xml$/.test(n));
+  for (const name of partNames) {
+    const xml = await zip.file(name)!.async('string');
+    const cleaned = xml.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '');
+    if (cleaned !== xml) zip.file(name, cleaned);
+    if (/="(?:-?Infinity|NaN|-?\d+(?:\.\d+)?e[+-]\d+)"/i.test(cleaned)) {
+      throw new Error(`The PowerPoint file failed its check (${name} has an invalid number), so it was not downloaded.`);
+    }
   }
   return await zip.generateAsync({
     type: 'blob',

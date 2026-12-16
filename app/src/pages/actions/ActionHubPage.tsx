@@ -1694,7 +1694,6 @@ export const ActionHubPage: React.FC = () => {
       <div className="ach-card ach-table-wrapper" ref={tableWrapperRef} onScroll={handleTableScroll}>
         <table className="ach-table">
           <colgroup>
-            <col style={{ width: '38px' }} />
             <col style={{ width: '320px' }} />
             <col style={{ width: '115px' }} />
             <col style={{ width: '135px' }} />
@@ -1708,9 +1707,6 @@ export const ActionHubPage: React.FC = () => {
           </colgroup>
           <thead>
             <tr>
-              <th style={{ width: '38px', textAlign: 'center' }}>
-                <input type="checkbox" aria-label="Select all" />
-              </th>
               <th style={{ width: '320px', whiteSpace: 'normal' }}>Task title</th>
               <th style={{ width: '115px', whiteSpace: 'nowrap' }}>Priority</th>
               <th style={{ width: '135px', whiteSpace: 'nowrap' }}>Status</th>
@@ -1726,13 +1722,13 @@ export const ActionHubPage: React.FC = () => {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={11} style={{ textAlign: 'center', padding: '24px' }}>
+                <td colSpan={10} style={{ textAlign: 'center', padding: '24px' }}>
                   Loading actions...
                 </td>
               </tr>
             ) : displayedActions.length === 0 ? (
               <tr>
-                <td colSpan={11} style={{ textAlign: 'center', padding: '24px', color: '#5A6478' }}>
+                <td colSpan={10} style={{ textAlign: 'center', padding: '24px', color: '#5A6478' }}>
                   No actions found for the selected view.
                 </td>
               </tr>
@@ -1769,14 +1765,6 @@ export const ActionHubPage: React.FC = () => {
                       zIndex: (isDotsMenuOpen || isPriorityMenuOpen || isStatusMenuOpen) ? 110 : undefined,
                     }}
                   >
-                    <td style={{ textAlign: 'center' }}>
-                      <input
-                        type="checkbox"
-                        checked={row.status === 'completed'}
-                        onChange={() => handleToggleComplete(row)}
-                        aria-label={`Select task ${row.action_title}`}
-                      />
-                    </td>
                     <td
                       style={{
                         width: '320px',
@@ -1870,7 +1858,7 @@ export const ActionHubPage: React.FC = () => {
                           className={`ach-ddb${timelinePickedSet.has(row.id) ? ' ach-ddb-tl' : ''}`}
                           aria-haspopup="listbox"
                           aria-expanded={isStatusMenuOpen}
-                          disabled={!canEdit.allowed}
+                          disabled={!canEdit.allowed && !showTimelineButton}
                           title={canEdit.reason}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -1902,17 +1890,19 @@ export const ActionHubPage: React.FC = () => {
                                   key={stVal}
                                   role="option"
                                   aria-selected={isSel}
-                                  tabIndex={0}
+                                  aria-disabled={!canEdit.allowed ? true : undefined}
+                                  tabIndex={canEdit.allowed ? 0 : -1}
                                   className={`ach-ddm-item ${isSel ? 'sel' : ''}`}
+                                  title={canEdit.allowed ? undefined : canEdit.reason}
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    handleSetStatus(row, stVal);
+                                    if (canEdit.allowed) handleSetStatus(row, stVal);
                                   }}
                                   onKeyDown={(e) => {
                                     if (e.key === 'Enter' || e.key === ' ') {
                                       e.preventDefault();
                                       e.stopPropagation();
-                                      handleSetStatus(row, stVal);
+                                      if (canEdit.allowed) handleSetStatus(row, stVal);
                                     }
                                   }}
                                 >
@@ -2200,7 +2190,7 @@ export const ActionHubPage: React.FC = () => {
                     className={`ach-ddb${timelinePickedSet.has(row.id) ? ' ach-ddb-tl' : ''}`}
                     aria-haspopup="listbox"
                     aria-expanded={isStatusMenuOpen}
-                    disabled={!canEdit.allowed}
+                    disabled={!canEdit.allowed && !showTimelineButton}
                     title={canEdit.reason}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -2230,17 +2220,19 @@ export const ActionHubPage: React.FC = () => {
                           key={stVal}
                           role="option"
                           aria-selected={row.status === stVal}
-                          tabIndex={0}
+                          aria-disabled={!canEdit.allowed ? true : undefined}
+                          tabIndex={canEdit.allowed ? 0 : -1}
                           className={`ach-ddm-item ${row.status === stVal ? 'sel' : ''}`}
+                          title={canEdit.allowed ? undefined : canEdit.reason}
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleSetStatus(row, stVal);
+                            if (canEdit.allowed) handleSetStatus(row, stVal);
                           }}
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' || e.key === ' ') {
                               e.preventDefault();
                               e.stopPropagation();
-                              handleSetStatus(row, stVal);
+                              if (canEdit.allowed) handleSetStatus(row, stVal);
                             }
                           }}
                         >

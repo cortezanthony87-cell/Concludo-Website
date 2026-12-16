@@ -252,8 +252,8 @@
   box-sizing: border-box;
 }
 
-.ach-table td:nth-child(2),
-.ach-table th:nth-child(2) {
+.ach-table td:nth-child(1),
+.ach-table th:nth-child(1) {
   font-weight: 600;
   width: 320px;
   max-width: 360px;
@@ -1058,3 +1058,6 @@ tr.ach-tl-picked > td,
   display: inline-block;
   margin: 0 0 0 6px;
 }
+
+/* Read-only rows: status options stay visible but cannot be used (picking for the timeline report still works). */
+.ach-ddm-item[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }

@@ -85,7 +85,8 @@ describe('Action Command Hub Calendar Auto-fill, Floating Scrollbar and Edit Mod
     expect(cssSource).toContain('table-layout: fixed');
     expect(cssSource).toContain('min-width: 1100px');
     expect(cssSource).toContain('word-break: break-word');
-    expect(pageSource).toContain('<col style={{ width: \'38px\' }} />');
+    // v50: the checkbox column (38px) was removed on purpose; the title column is now first.
+    expect(pageSource).not.toContain('<col style={{ width: \'38px\' }} />');
     expect(pageSource).toContain("<col style={{ width: '320px' }} />");
     expect(pageSource).toContain("<col style={{ width: '115px' }} />");
     expect(pageSource).toContain("<col style={{ width: '135px' }} />");

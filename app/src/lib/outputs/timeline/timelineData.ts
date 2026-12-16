@@ -378,7 +378,9 @@ export function buildTimelineFileName(projectOrView: string, exportDateIso: stri
     .replace(/_+/g, '_')
     .replace(/^_|_$/g, '');
 
-  const cleanDate = exportDateIso.replace(/-/g, '_');
+  // Never leave the date part empty: fall back to today's Melbourne date.
+  const iso = /^\d{4}-\d{2}-\d{2}$/.test(exportDateIso || '') ? exportDateIso : melbourneToday();
+  const cleanDate = iso.replace(/-/g, '_');
   return `Concludo_Timeline_${cleanProj}_${cleanDate}.pptx`;
 }
 
