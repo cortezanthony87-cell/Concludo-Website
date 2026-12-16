@@ -80,9 +80,10 @@ export const ResetPasswordPage: React.FC = () => {
     }
 
     // Leave no stray session: end the recovery session on this device. The emailed link is single use.
+    // Show the confirmation first, so the page does not treat the session as a normal one while it ends.
+    setIsSuccess(true);
     clearRecoveryMarker();
     try { await supabase.client.auth.signOut({ scope: 'local' }); } catch { /* ignore */ }
-    setIsSuccess(true);
   };
 
   if (authLoading) return null;

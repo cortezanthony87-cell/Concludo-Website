@@ -51,6 +51,10 @@ describe('password change wiring (static)', () => {
     expect(page).toContain('<Navigate to="/settings" replace />');
     expect(page).toContain("signOut({ scope: 'local' })");
   });
+  test('success screen is set before the recovery marker is cleared and the session ends', () => {
+    expect(page.indexOf('setIsSuccess(true);')).toBeLessThan(page.indexOf('clearRecoveryMarker();'));
+    expect(page.indexOf('clearRecoveryMarker();')).toBeLessThan(page.indexOf("signOut({ scope: 'local' })"));
+  });
   test('panel checks on a non persisting client and sends no email on a wrong password', () => {
     expect(panel).toContain('persistSession: false');
     expect(panel.indexOf('signInWithPassword')).toBeLessThan(panel.indexOf('resetPassword(user.email)'));
