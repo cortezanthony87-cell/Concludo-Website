@@ -132,7 +132,7 @@ describe('Action Command Hub - Candidate Fingerprinting and Normalisation', () =
     let inserted = false;
     const lookup: any = {
       select: () => lookup, is: () => lookup, eq: () => lookup,
-      limit: async () => ({ data: [{ id: 'existing-1', action_title: 'review q4 financials.', due_date: '2026-11-10' }], error: null }),
+      limit: async () => ({ data: [{ id: 'existing-1', action_title: 'review q4 financials', due_date: '2026-11-10' }], error: null }),
     };
     const mockSupabase: any = {
       auth: { getUser: async () => ({ data: { user: { id: 'user-456' } } }) },
@@ -144,7 +144,7 @@ describe('Action Command Hub - Candidate Fingerprinting and Normalisation', () =
     });
     expect(res.action).toBeNull();
     expect(res.error.code).toBe('duplicate');
-    expect(res.error.message).toBe('This has already been saved into the Action Hub.');
+    expect(res.error.message).toBe('This action is already in your Action Hub.');
     expect(inserted).toBe(false);
   });
 });

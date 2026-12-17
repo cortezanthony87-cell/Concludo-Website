@@ -3,10 +3,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 /**
  * One rule for every route into the Action Hub (decision button, Review
  * suggestions, project view): an action is a duplicate when an active
- * (not deleted) row already exists in the same project with the same title
- * and the same due date (both empty counts as the same).
+ * (not deleted, not archived) row of the same owner already exists in the same
+ * project (or both have no project) with the same title and the same due date
+ * (both empty counts as the same). This matches the database index
+ * action_tracker_no_live_duplicate (user_id, project, lower(btrim(title)), due date).
+ * One wording is used everywhere a duplicate is refused.
  */
-export const DUPLICATE_MESSAGE = 'This has already been saved into the Action Hub.';
+export const DUPLICATE_MESSAGE = 'This action is already in your Action Hub.';
 
 export function normaliseTitle(t?: string | null): string {
   return (t || '')
@@ -20,8 +23,15 @@ function normaliseDue(d?: string | null): string {
   return (d || '').slice(0, 10);
 }
 
+/** Same comparison the database index makes: lower(btrim(title)). */
+function dbTitleKey(t?: string | null): string {
+  return (t || '').trim().toLowerCase();
+}
+
 export interface DuplicateProbe {
   project_id?: string | null;
+  /** Owner of the row being saved. When absent the signed-in user is used if known. */
+  user_id?: string | null;
   title: string;
   due_date?: string | null;
 }
@@ -31,7 +41,7 @@ export function isSameAction(
   probe: DuplicateProbe
 ): boolean {
   return (
-    normaliseTitle(row.action_title) === normaliseTitle(probe.title) &&
+    dbTitleKey(row.action_title) === dbTitleKey(probe.title) &&
     normaliseDue(row.due_date) === normaliseDue(probe.due_date)
   );
 }
@@ -40,11 +50,22 @@ export async function findDuplicateAction(
   supabase: SupabaseClient,
   probe: DuplicateProbe
 ): Promise<{ id: string; action_title: string } | null> {
-  if (!normaliseTitle(probe.title)) return null;
+  if (!dbTitleKey(probe.title)) return null;
+  let userId = probe.user_id || null;
+  if (!userId) {
+    try {
+      const { data: sess } = await (supabase as any).auth?.getSession?.();
+      userId = sess?.session?.user?.id || null;
+    } catch {
+      userId = null;
+    }
+  }
   let q = supabase
     .from('action_tracker')
     .select('id, action_title, due_date')
-    .is('deleted_at', null);
+    .is('deleted_at', null)
+    .is('archived_at', null);
+  if (userId) q = q.eq('user_id', userId);
   q = probe.project_id ? q.eq('project_id', probe.project_id) : q.is('project_id', null);
   const { data, error } = await q.limit(2000);
   if (error || !data) return null;
@@ -53,12 +74,12 @@ export async function findDuplicateAction(
 }
 
 /**
- * Finish Hub: the database now refuses a second live action with the same
- * owner, title and due date (unique index action_tracker_no_live_duplicate).
+ * Finish Hub / Hub Tidy: the database refuses a second live action with the same
+ * owner, project, title and due date (unique index action_tracker_no_live_duplicate).
  * A save that hits it must never show a raw database error, and the existing
  * row must stay as it is.
  */
-export const ALREADY_IN_HUB_MESSAGE = 'This action is already in your Action Hub.';
+export const ALREADY_IN_HUB_MESSAGE = DUPLICATE_MESSAGE;
 export const DUPLICATE_INDEX_NAME = 'action_tracker_no_live_duplicate';
 
 export function isDuplicateIndexError(err: any): boolean {

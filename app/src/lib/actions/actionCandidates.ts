@@ -232,6 +232,7 @@ export async function approveCandidate(
 
   // Stop here if this action is already in the Hub (same project, title and date).
   const dup = await findDuplicateAction(supabase, {
+    user_id: userId,
     project_id: actionPayload.project_id,
     title: actionPayload.action_title,
     due_date: actionPayload.due_date,

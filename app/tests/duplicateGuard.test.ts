@@ -28,7 +28,7 @@ describe('duplicate guard', () => {
     expect(await findDuplicateAction(sb, { project_id: 'p', title: '   ' })).toBeNull();
   });
   it('message says what the person needs to know', () => {
-    expect(DUPLICATE_MESSAGE).toBe('This has already been saved into the Action Hub.');
+    expect(DUPLICATE_MESSAGE).toBe('This action is already in your Action Hub.');
   });
   it('guard is wired into Review suggestions, the Hub panel and the project view', () => {
     const cand = readFileSync('src/lib/actions/actionCandidates.ts', 'utf8');

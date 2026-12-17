@@ -52,6 +52,11 @@ export async function renderDeckPptx(
   let data = rawData;
   if (outputType === 'blob') {
     data = await sanitizePptxPackageBlob(rawData as Blob);
+  } else {
+    // Same check for the Node outputs: refuse a package with an invalid number and strip illegal control characters.
+    const checked = await sanitizePptxPackageBlob(new Blob([rawData as any]));
+    const bytes = new Uint8Array(await checked.arrayBuffer());
+    data = outputType === 'nodebuffer' && typeof Buffer !== 'undefined' ? (Buffer.from(bytes) as any) : (bytes as any);
   }
   return { data, fileName: `${plan.fileName}.pptx`, slideCount: plan.slides.length };
 }
@@ -101,9 +106,10 @@ function footer(ctx: Ctx, slide: Slide, f: Footer, dark: boolean) {
   slide.addText(right.toUpperCase(), { x: PAGE.w - M.x - 4, y, w: 4, h: 0.28, margin: 0, align: 'right', fontFace: ctx.F.mono, fontSize: 7.5, color: col, charSpacing: 1, valign: 'middle' });
 }
 
-const NO_BORDER = { type: 'none' } as const;
+// A fresh object on every use, so no style object is shared between table cells (pptxgenjs can rewrite option objects in place).
+const noBorder = () => ({ type: 'none' }) as const;
 const HAIR = (c = C.hair) => ({ type: 'solid', pt: 0.75, color: c }) as const;
-const rowBorder = (c?: string) => [NO_BORDER, NO_BORDER, HAIR(c), NO_BORDER];
+const rowBorder = (c?: string) => [noBorder(), noBorder(), HAIR(c), noBorder()];
 
 function gapRun(ctx: Ctx, label = 'Not stated') {
   return { text: label.toUpperCase(), options: { fontFace: ctx.F.mono, fontSize: 8.5, color: C.slate, charSpacing: 1 } };
@@ -112,7 +118,7 @@ function gapRun(ctx: Ctx, label = 'Not stated') {
 function headerCell(ctx: Ctx, t: string) {
   return {
     text: t.toUpperCase(),
-    options: { fill: { color: C.navy }, color: C.white, fontFace: ctx.F.mono, fontSize: 8.5, bold: true, charSpacing: 1.5, valign: 'middle' as const, border: [NO_BORDER, NO_BORDER, NO_BORDER, NO_BORDER] },
+    options: { fill: { color: C.navy }, color: C.white, fontFace: ctx.F.mono, fontSize: 8.5, bold: true, charSpacing: 1.5, valign: 'middle' as const, border: [noBorder(), noBorder(), noBorder(), noBorder()] },
   };
 }
 
