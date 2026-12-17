@@ -260,6 +260,22 @@
 .cp-hero::after { content: ''; position: absolute; left: 28px; bottom: 0; width: 64px; height: 4px; background: var(--cp-gold); border-radius: 4px 4px 0 0; }
 .cp-hero h2 { font-size: 24px; margin-bottom: 6px; color: #fff; }
 .cp-hero p { margin: 0; max-width: 62ch; color: #e6ecf6; }
+/* Short thread area (browser zoom, small laptop): the welcome banner collapses to one slim line so all four starter
+   cards fit. Decided by the height of the thread area itself, not the window width, so zoom is covered. */
+.cp-hero-slim { display: none; margin: 0; }
+.cp-thread { container-type: size; container-name: cpv; }
+@container cpv (max-height: 511.9px) {
+  .cp-hero { display: none; }
+  .cp-hero-slim {
+    display: block; position: relative; overflow: hidden; border-radius: 12px; padding: 9px 14px; color: #e6ecf6; font-size: 13px; line-height: 1.4;
+    background:
+      radial-gradient(520px 220px at 100% 0%, rgba(14, 116, 144, 0.55), transparent 65%),
+      radial-gradient(420px 220px at 0% 100%, rgba(109, 40, 217, 0.4), transparent 65%),
+      linear-gradient(135deg, var(--cp-ink), var(--cp-ink-2));
+  }
+  .cp-hero-slim strong { font-family: var(--cp-font-head); color: #fff; }
+  .cp-welcome { gap: 12px; }
+}
 .cp-cards { display: grid; gap: 12px; align-items: stretch; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .cp-card { text-align: left; padding: 16px; border-radius: 14px; border: 1px solid var(--cp-line); background: var(--cp-surface); cursor: pointer; display: grid; gap: 6px; align-content: start; align-self: stretch; box-shadow: var(--cp-shadow); transition: transform .15s, border-color .15s; }
 .cp-card:hover { transform: translateY(-2px); border-color: var(--cp-blue); }
@@ -424,7 +440,7 @@
 @media print {
   .cp { display: block; height: auto; overflow: visible; background: #fff; }
   .cp-rail, .cp-head, .cp-scope, .cp-composer, .cp-rep-actions, .cp-follow-wrap, .cp-rep-side .cp-toc { display: none !important; }
-  .cp-thread { overflow: visible; padding: 0; }
+  .cp-thread { overflow: visible; padding: 0; container-type: normal; }
   .cp-report { box-shadow: none; border: none; }
   .cp-rep-grid { grid-template-columns: minmax(0, 1fr); }
   .cp-rep-side { position: static; }

@@ -403,6 +403,7 @@ const CopilotPageInner: React.FC = () => {
               <div className="cp-activity" role="status">Loading this conversation</div>
             ) : messages.length === 0 && !stage ? (
               <div className="cp-welcome">
+                <p className="cp-hero-slim"><strong>Ask about your own records.</strong> Every answer shows where it came from.</p>
                 <div className="cp-hero">
                   <h2>Ask about your own records</h2>
                   <p>Copilot reads your saved meetings, decisions, actions, risks and workflow records. Every statement says how it was reached and where it came from. If nothing is recorded, it says so.</p>
