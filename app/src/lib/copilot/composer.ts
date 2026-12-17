@@ -124,6 +124,7 @@ function citeAction(reg: Registry, a: EvAction): string {
     recordDate: a.due,
     href: `/actions/${a.id}`,
     status: statusLabel(a),
+    shared: a.shared || undefined,
     metadata: { owner: a.owner, project: a.projectName, owedTo: a.owedTo },
   });
 }

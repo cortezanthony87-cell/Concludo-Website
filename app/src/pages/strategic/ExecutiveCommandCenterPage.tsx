@@ -357,9 +357,9 @@ export const ExecutiveCommandCenterPage: React.FC = () => {
             </div>
 
             <div className="bg-slate-800/40 border border-slate-700/60 rounded-lg p-3">
-              <h4 className="text-xs font-semibold text-white">Unified Copilot & Decision Assistant Engine</h4>
+              <h4 className="text-xs font-semibold text-white">Copilot and decision assistant</h4>
               <p className="text-xs text-slate-300 mt-1">
-                Selected conversational intelligence model grounded in tenant knowledge graph.
+                Answers drawn from your saved records.
               </p>
               <div className="mt-2 flex items-center gap-3 text-[10px] text-slate-400">
                 <span>Outcome: Active</span>

@@ -225,8 +225,8 @@ export class CopilotEngine {
 
     options.onProgress?.('checking');
     // 5. Scope the evidence. A document scopes to its own meeting.
-    const docMeetingEntityKey = document ? buildEvidence(raw, today).meetings.find((m) => m.id === document!.projectId)?.projectKey : null;
-    const full = buildEvidence(raw, today);
+    const docMeetingEntityKey = document ? buildEvidence(raw, today, options.userId).meetings.find((m) => m.id === document!.projectId)?.projectKey : null;
+    const full = buildEvidence(raw, today, options.userId);
     const pack = applyScope(full, {
       projectKey: entity?.kind === 'project' ? entity.key : docMeetingEntityKey || null,
       clientKey: entity?.kind === 'client' ? entity.key : null,

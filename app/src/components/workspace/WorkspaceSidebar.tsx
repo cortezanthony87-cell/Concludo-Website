@@ -33,6 +33,7 @@ import {
 } from '../../lib/workspace/workspaceNav';
 import { useAuth } from '../../lib/auth/AuthContext';
 import { checkClientFeatureDisplay } from '../../lib/permissions/usePermissions';
+import { useCopilotAccess } from '../../lib/copilot/copilotAccess';
 import type { PlanType } from '../../lib/permissions/types';
 import '../../styles/workspace-sidebar.css';
 
@@ -162,6 +163,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
   const rail = useMatches(RAIL);
   const [openGroups, toggleGroup] = useOpenGroups();
   const { user, profile } = useAuth();
+  const { allowed: copilotAllowed } = useCopilotAccess();
   const location = useLocation();
   const panelRef = React.useRef<HTMLDivElement>(null);
 
@@ -171,7 +173,7 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
     (destination: WorkspaceDestination) => {
       // In development / demo / preview, or when unrestricted admin
       if (!profile) return true;
-      if (profile.role === 'admin' || profile.plan === 'admin' || profile.plan === 'enterprise') return true;
+      if (profile.role === 'admin' || profile.plan === 'admin') return true;
       const userPlan = (profile.plan as PlanType) || 'free_preview';
       // Video Meeting Centre owner check
       if (destination.path === '/video/companion') {
@@ -182,12 +184,14 @@ export const WorkspaceSidebar: React.FC<WorkspaceSidebarProps> = ({
           user?.id === '91c086e8-d2d0-4060-9a7c-650e13d2245e'
         );
       }
+      // Copilot: Pro, Team, the 14-day trial and admin. The database answers; the plan mirror covers loading.
+      if (destination.path === '/copilot') return copilotAllowed;
       // Work destinations always visible to authenticated workspace users
       if (destination.group === 'Work') return true;
       if (destination.path === '/integrations') return true;
       return checkClientFeatureDisplay(userPlan, destination.feature).isAllowed;
     },
-    [profile]
+    [profile, user, copilotAllowed]
   );
 
   // The drawer closes when the route changes, or it sits open over the page

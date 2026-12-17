@@ -20,6 +20,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { useAuth } from '../lib/auth/AuthContext';
+import { useCopilotAccess } from '../lib/copilot/copilotAccess';
 import { getSupabaseBrowserClient } from '../lib/supabase/client';
 import { PLAN_LABELS } from '../lib/profiles/types';
 import { resetAllScrollPositions } from './ScrollToTop';
@@ -36,6 +37,7 @@ import { useProjectDeleteRequests } from '../lib/projects/deleteRequestsStore';
 export const WorkspaceLayout: React.FC = () => {
   const navigate = useNavigate();
   const { user, profile, signOut, authStatus } = useAuth();
+  const copilotAccess = useCopilotAccess();
   const location = useLocation();
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [isNotificationCentreOpen, setIsNotificationCentreOpen] = useState(false);
@@ -442,6 +444,7 @@ export const WorkspaceLayout: React.FC = () => {
       {/* Mobile Bottom Quick Navigation Bar (hidden on full-screen workflow builder) */}
       {!location.pathname.startsWith('/workflows/builder') && (
         <nav className="mobile-bottom-bar" aria-label="Mobile Navigation">
+        {copilotAccess.allowed && (
         <NavLink
           to="/copilot"
           className={({ isActive }) =>
@@ -451,6 +454,7 @@ export const WorkspaceLayout: React.FC = () => {
           <Sparkles size={19} color="#e2b53c" style={{ filter: 'drop-shadow(0 0 6px rgba(226, 181, 60, 0.75))' }} />
           <span>Copilot</span>
         </NavLink>
+        )}
         <NavLink
           to="/dashboard"
           className={({ isActive }) =>

@@ -203,7 +203,7 @@ const DESTINATIONS: WorkspaceDestination[] = [
     label: 'Concludo Copilot',
     iconName: 'Sparkles',
     accessibleDescription:
-      'Turn a transcript into a summary, decisions, actions and a follow-up email, for you to approve.',
+      'Ask questions about your saved meetings, decisions, actions and risks. Every answer shows where it came from.',
     group: 'Work',
     feature: 'concludo_copilot',
     pinned: true,

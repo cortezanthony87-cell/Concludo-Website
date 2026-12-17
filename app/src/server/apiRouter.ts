@@ -115,6 +115,17 @@ function generateRandomHex(length: number): string {
 }
 
 /**
+ * Server routes that are locked: they use the service role and do not filter by the signed-in user.
+ * Copilot (chat, query, conversations, prompts, the five assistants, briefing, execute-request) and the
+ * strategic simulate route, which filters on an organization_id column that the live action table does not have.
+ */
+export function isLockedServerRoute(pathname: string): boolean {
+  if (pathname === '/api/copilot' || pathname.startsWith('/api/copilot/')) return true;
+  if (pathname === '/api/strategic/scenarios/simulate') return true;
+  return false;
+}
+
+/**
  * Server-side API Router for Concludo Workspace.
  * Protects backend actions by verifying user credentials or API keys, suspension status, and authoritative profile plan.
  */
@@ -125,6 +136,15 @@ export async function handleApiRequest(
   const jsonHeaders = { 'Content-Type': 'application/json' };
   const pathname = req.url.startsWith('http') ? new URL(req.url).pathname : req.url.split('?')[0];
   const queryParams = new URL(req.url, 'http://localhost').searchParams;
+
+  // LOCKED (Copilot fix B7, 17 Dec 2026). These routes run with the service role and no per-user filter,
+  // so a caller could read every user's records. Copilot runs in the browser under the user's own session,
+  // where row level security applies, and nothing in the live app calls these routes. They stay locked until
+  // they are rebuilt to act as the signed-in user. This check runs before authentication, before the admin
+  // client is created and before any read or write. The code below is kept, not deleted.
+  if (isLockedServerRoute(pathname)) {
+    return { status: 403, headers: jsonHeaders, body: { error: 'Not available' } };
+  }
 
   const adminClient = options?.adminClient || getSupabaseAdminClient();
 

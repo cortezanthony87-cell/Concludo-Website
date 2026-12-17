@@ -187,6 +187,7 @@
 .cp-tag[data-basis='inferred'] { background: #f1ecff; color: #5b21b6; border-color: #d5c8f7; }
 .cp-tag[data-basis='recommended'] { background: #fff4d6; color: #5b4500; border-color: #f2d98a; }
 .cp-tag[data-basis='modelled'] { background: #eef1f6; color: #334155; border-color: #b8c2d4; border-style: dashed; }
+.cp-tag[data-basis='shared'] { background: #eef1f6; color: #334155; border-color: #b8c2d4; }
 .cp-src { display: inline-flex; align-items: center; min-height: 28px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--cp-line-strong); background: var(--cp-surface); color: var(--cp-blue); font-weight: 600; font-size: 12px; cursor: pointer; text-decoration: none; }
 .cp-src:hover { background: var(--cp-blue-soft); }
 
@@ -384,6 +385,25 @@
   .cp-row-side { justify-content: flex-start; max-width: none; }
   .cp-row-date:empty { display: none; }
   .cp-lede p { font-size: 17px; }
+  .cp-srcrow { grid-template-columns: 34px minmax(0, 1fr); }
+  .cp-srcrow > a, .cp-srcrow > span:last-child { grid-column: 2; justify-self: start; }
+  .cp-rep-side .cp-toc { display: none; }
+}
+/* The report sits inside the workspace menu, the conversation rail and the page padding, so the room it really has
+   is far less than the screen width. Stacking therefore follows the width of the thread, not the viewport.
+   Without this, the 300px side rail and the 112px date column squeezed the answer to a few letters at 1280px. */
+.cp-thread-inner { grid-template-columns: minmax(0, 1fr); container-type: inline-size; container-name: cpt; }
+.cp-report { min-width: 0; }
+@container cpt (max-width: 980px) {
+  .cp-rep-grid { grid-template-columns: minmax(0, 1fr); }
+  .cp-rep-side { position: static; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+  .cp-rep-side .cp-side-card:last-child { display: none; }
+}
+@container cpt (max-width: 720px) {
+  .cp-rep-head, .cp-report .cp-a-scope, .cp-rep-grid { padding-left: 16px; padding-right: 16px; }
+  .cp-row { grid-template-columns: minmax(0, 1fr); padding: 12px 14px; }
+  .cp-row-side { justify-content: flex-start; max-width: none; }
+  .cp-row-date:empty { display: none; }
   .cp-srcrow { grid-template-columns: 34px minmax(0, 1fr); }
   .cp-srcrow > a, .cp-srcrow > span:last-child { grid-column: 2; justify-self: start; }
   .cp-rep-side .cp-toc { display: none; }

@@ -7,7 +7,7 @@
  * - Email Action Centre & Awaiting Action Queue
  * - Real-Time Badge Counters (Communicate, Calendar, Email)
  * - Bottom-Right Message/Email Popup Notifications (10s auto fade-out)
- * - AI Copilot Assistance
+ * - Copilot answers from saved records
  * - File Sharing & Permissions
  *
  * Adheres strictly to Melbourne brand standards and Australian English. Zero em dashes.

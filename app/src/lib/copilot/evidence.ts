@@ -47,6 +47,12 @@ export interface RawAction {
   source_output_id?: string | null;
   created_at?: string | null;
   updated_at?: string | null;
+  /** Owner of the row, and whether the owner shared it with their team. */
+  user_id?: string | null;
+  ownership_type?: string | null;
+  /** Never read as live work. Filtered again in buildEvidence as a second line of defence. */
+  archived_at?: string | null;
+  deleted_at?: string | null;
 }
 export interface RawMemory {
   agent_type: string;
@@ -175,6 +181,8 @@ export interface EvAction {
   meetingHeld: boolean;
   createdAt: string | null;
   updatedAt: string | null;
+  /** True when this is a teammate's Shared action, not one of the reader's own. */
+  shared: boolean;
 }
 
 export interface EvFile {
@@ -311,7 +319,7 @@ export function inferSupersession(decisions: EvDecision[]): void {
 
 /* ------------------------------------------------------------------- BUILD */
 
-export function buildEvidence(raw: RawBundle, today: string): EvidencePack {
+export function buildEvidence(raw: RawBundle, today: string, viewerId?: string | null): EvidencePack {
   const entities = buildEntities(raw.projects);
 
   // Consent, listing and "owed to client" are stored as agent_memory rows by the agents.
@@ -395,7 +403,9 @@ export function buildEvidence(raw: RawBundle, today: string): EvidencePack {
   });
   inferSupersession(decisions);
 
-  const actions: EvAction[] = raw.actions.map((a) => {
+  // Archived and deleted actions are not live work: they are never counted as open, overdue or owed.
+  const liveActions = raw.actions.filter((a) => !a.archived_at && !a.deleted_at);
+  const actions: EvAction[] = liveActions.map((a) => {
     const p = a.project_id ? projectById.get(a.project_id) : undefined;
     const pname = p ? projectNameOf(p) : null;
     const status = normaliseStatus(a.status);
@@ -423,6 +433,7 @@ export function buildEvidence(raw: RawBundle, today: string): EvidencePack {
       meetingHeld: a.project_id ? meetingById.get(a.project_id)?.held ?? false : heldForOutput(a.source_output_id),
       createdAt: a.created_at || null,
       updatedAt: a.updated_at || null,
+      shared: !!viewerId && !!a.user_id && a.user_id !== viewerId && a.ownership_type != null && a.ownership_type !== 'personal',
     };
   });
 

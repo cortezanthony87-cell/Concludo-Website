@@ -64,6 +64,8 @@ export interface SourceRecord {
   href?: string;
   /** Plain label for status, owner or version, shown beside the citation. */
   status?: string | null;
+  /** A teammate's Shared record, not one of the reader's own. Shown as a "Shared" label next to the source. */
+  shared?: boolean;
   metadata?: Record<string, any>;
 }
 

@@ -116,8 +116,10 @@ export async function fetchRound2(supabase: SupabaseClient, r1: Round1, req: Rou
     .is('deleted_at', null);
   let actionsQ: any = supabase
     .from('action_tracker')
-    .select('id, action_title, action_description, owner_name, due_date, status, project_id, source_output_id, created_at, updated_at')
-    .is('deleted_at', null);
+    .select('id, action_title, action_description, owner_name, due_date, status, project_id, source_output_id, created_at, updated_at, user_id, ownership_type')
+    .is('deleted_at', null)
+    // Archived actions never count: not as overdue, not as owed, not at all.
+    .is('archived_at', null);
   if (ids) {
     decisionsQ = decisionsQ.in('project_id', ids);
     actionsQ = actionsQ.in('project_id', ids);

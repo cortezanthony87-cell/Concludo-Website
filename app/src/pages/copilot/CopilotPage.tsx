@@ -15,6 +15,8 @@ import { CopilotClient } from '../../lib/copilot/copilotClient';
 import type { CopilotStage, ScopeOptions } from '../../lib/copilot/copilotEngine';
 import { addDays, melbourneToday, formatAuDate } from '../../lib/copilot/dates';
 import { CopilotResponseView, headline as headlineOf } from './CopilotResponseView';
+import { useCopilotAccess } from '../../lib/copilot/copilotAccess';
+import { CopilotLockedCard } from './CopilotLockedCard';
 import '../../styles/copilot-bright.css';
 
 const ASSISTANTS: Array<{ id: AssistantType; label: string }> = [
@@ -52,7 +54,7 @@ function quarterRange(today: string): { from: string; to: string } {
   return { from, to };
 }
 
-export const CopilotPage: React.FC = () => {
+const CopilotPageInner: React.FC = () => {
   const { user, profile, supabase } = useAuth() as any;
 
   const [client, setClient] = useState<CopilotClient | null>(null);
@@ -486,6 +488,19 @@ export const CopilotPage: React.FC = () => {
       )}
     </div>
   );
+};
+
+/**
+ * The route. Pro, Team, the 14-day trial and admin reach Copilot; everyone else
+ * sees the same locked card used elsewhere ("Included in Pro").
+ */
+export const CopilotPage: React.FC = () => {
+  const access = useCopilotAccess();
+  if (access.state === 'unchecked') {
+    return <div className="cp-activity" role="status" style={{ padding: 24 }}>Checking your plan</div>;
+  }
+  if (access.state === 'locked') return <CopilotLockedCard />;
+  return <CopilotPageInner />;
 };
 
 export default CopilotPage;

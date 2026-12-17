@@ -280,6 +280,7 @@ export const PLAN_PERMISSIONS: Record<PlanType, readonly FeatureKey[]> = {
     'follow_up_email_draft',
     'deck_export',
     'action_timeline_export',
+    'concludo_copilot',
   ],
   pro_subscription_trial: [
     'workspace_basic',
@@ -305,6 +306,7 @@ export const PLAN_PERMISSIONS: Record<PlanType, readonly FeatureKey[]> = {
     'follow_up_email_draft',
     'deck_export',
     'action_timeline_export',
+    'concludo_copilot',
   ],
   pro_subscription: [
     'workspace_basic',
@@ -330,6 +332,7 @@ export const PLAN_PERMISSIONS: Record<PlanType, readonly FeatureKey[]> = {
     'follow_up_email_draft',
     'deck_export',
     'action_timeline_export',
+    'concludo_copilot',
   ],
   pro: [
     'workspace_basic',
@@ -355,6 +358,7 @@ export const PLAN_PERMISSIONS: Record<PlanType, readonly FeatureKey[]> = {
     'follow_up_email_draft',
     'deck_export',
     'action_timeline_export',
+    'concludo_copilot',
   ],
   team: [
     'workspace_basic',
@@ -386,6 +390,7 @@ export const PLAN_PERMISSIONS: Record<PlanType, readonly FeatureKey[]> = {
     'follow_up_email_draft',
     'deck_export',
     'action_timeline_export',
+    'concludo_copilot',
   ],
   enterprise: [
     'workspace_basic',
@@ -446,8 +451,7 @@ export const PLAN_PERMISSIONS: Record<PlanType, readonly FeatureKey[]> = {
     'evidence_networks',
     'executive_knowledge_explorer',
     'knowledge_analytics',
-    // Tasklet 22 features unlocked on enterprise
-    'concludo_copilot',
+    // Tasklet 22 features unlocked on enterprise (Copilot itself is Pro, Team and admin)
     'decision_assistant',
     'knowledge_assistant',
     'executive_assistant',
@@ -595,7 +599,7 @@ export const FEATURE_TIER_BADGES: Partial<Record<FeatureKey, string>> = {
   executive_knowledge_explorer: 'Available on Enterprise',
   knowledge_analytics: 'Available on Enterprise',
   // Tasklet 22 Tier Badges
-  concludo_copilot: 'Available on Enterprise',
+  concludo_copilot: 'Included in Pro',
   decision_assistant: 'Available on Enterprise',
   knowledge_assistant: 'Available on Enterprise',
   executive_assistant: 'Available on Enterprise',

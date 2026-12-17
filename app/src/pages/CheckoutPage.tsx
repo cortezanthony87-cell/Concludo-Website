@@ -668,7 +668,7 @@ export const CheckoutPage: React.FC = () => {
                         Workspace Pro
                       </h3>
                       <p style={{ color: '#94a3b8', fontSize: '0.86rem', margin: 0 }}>
-                        Unlimited projects, Decision Memory, Copilot intelligence and briefings.
+                        Unlimited projects, Decision Memory, Copilot answers from your records.
                       </p>
                     </div>
                     <div style={{ textAlign: 'right' }}>
@@ -725,7 +725,7 @@ export const CheckoutPage: React.FC = () => {
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '6px', fontSize: '0.82rem', color: '#cbd5e1' }}>
                     <div>✓ Unlimited Transcripts & Projects</div>
                     <div>✓ Full Decision Memory System</div>
-                    <div>✓ Concludo Copilot AI Assistant</div>
+                    <div>✓ Concludo Copilot</div>
                     <div>✓ Priority Australian Support</div>
                   </div>
                 </div>

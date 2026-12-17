@@ -51,11 +51,11 @@ function plainText(r: CopilotResponse, sources: SourceRecord[]): string {
   (r.notices || []).forEach((x) => out.push(`Note: ${x.text}`));
   (r.sections || []).forEach((s) => {
     out.push('', s.title);
-    s.items.forEach((i) => out.push(`- [${BASIS_LABEL[i.basis]}] ${i.date ? i.date + ': ' : ''}${i.text}${(i.sourceIds || []).map((id) => (n.get(id) ? ` [${n.get(id)}]` : '')).join('')}`));
+    s.items.forEach((i) => out.push(`- [${BASIS_LABEL[i.basis]}] ${i.date ? i.date + ': ' : ''}${i.text}${(i.sourceIds || []).map((id) => (n.get(id) ? ` [${n.get(id)}]${sources.find((x) => x.id === id)?.shared ? ' (Shared)' : ''}` : '')).join('')}`));
   });
   if (sources.length) {
     out.push('', 'Sources');
-    sources.forEach((s, i) => out.push(`[${i + 1}] ${s.title}${s.recordDate ? `, ${s.recordDate}` : ''}`));
+    sources.forEach((s, i) => out.push(`[${i + 1}] ${s.title}${s.recordDate ? `, ${s.recordDate}` : ''}${s.shared ? ', Shared' : ''}`));
   }
   return out.join('\n');
 }
@@ -100,7 +100,10 @@ export const CopilotResponseView: React.FC<Props> = ({ message, citeOpenId, onCi
       const n = numberOf.get(id);
       const s = sources.find((x) => x.id === id);
       return n && s ? (
-        <button key={id} type="button" className="cp-src" aria-label={`Source ${n}: ${s.title}`} onClick={() => { onCite(id); jump(`cp-${uid}-src-${id}`); }}>[{n}]</button>
+        <React.Fragment key={id}>
+          <button type="button" className="cp-src" aria-label={`Source ${n}: ${s.title}${s.shared ? ' (Shared)' : ''}`} onClick={() => { onCite(id); jump(`cp-${uid}-src-${id}`); }}>[{n}]</button>
+          {s.shared ? <span className="cp-tag" data-basis="shared" title="A teammate's Shared action, not one of your own.">Shared</span> : null}
+        </React.Fragment>
       ) : null;
     });
 
@@ -202,7 +205,7 @@ export const CopilotResponseView: React.FC<Props> = ({ message, citeOpenId, onCi
                   <li key={s.id} id={`cp-${uid}-src-${s.id}`} className="cp-srcrow" data-hit={citeOpenId === s.id ? 'true' : 'false'}>
                     <span className="cp-src-num">[{i + 1}]</span>
                     <span className="cp-srcrow-main">
-                      <span className="cp-src-type">{s.type.replace('_', ' ')}{s.recordDate ? ` | ${s.recordDate}` : ''}{s.status ? ` | ${s.status}` : ''}</span>
+                      <span className="cp-src-type">{s.type.replace('_', ' ')}{s.recordDate ? ` | ${s.recordDate}` : ''}{s.status ? ` | ${s.status}` : ''}{s.shared ? ' | Shared' : ''}</span>
                       <strong>{s.title}</strong>
                       {s.snippet && <span className="cp-srcrow-snip">{s.snippet}</span>}
                     </span>
