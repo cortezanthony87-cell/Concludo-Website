@@ -9,7 +9,10 @@
   overflow: hidden !important;
   display: flex !important;
   flex-direction: column !important;
-  height: calc(100vh - 60px) !important;
+  /* The shell already sizes this area: the page under the 64px top bar, stretched to the bottom of the window.
+     A fixed calc(100vh - 60px) was 4px taller than that room and ignored the real bar height. */
+  height: auto !important;
+  align-self: stretch !important;
   min-height: 0 !important;
   width: 100% !important;
   box-sizing: border-box !important;
@@ -45,8 +48,10 @@
   position: relative;
   display: grid;
   grid-template-columns: 296px minmax(0, 1fr);
-  height: calc(100vh - 60px);
-  min-height: 560px;
+  /* Fill the room the shell gives the page, no more and no less. The thread inside is the only part that scrolls. */
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
   background:
     radial-gradient(900px 420px at 88% -8%, rgba(14, 116, 144, 0.1), transparent 60%),
     radial-gradient(700px 360px at 6% 0%, rgba(109, 40, 217, 0.07), transparent 62%),
@@ -115,7 +120,10 @@
 .cp-empty-note { color: var(--cp-muted); font-size: 13px; padding: 8px; }
 
 /* ---------------------------------------------------------------- main */
-.cp-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.cp-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 0; }
+/* connectivity-bright.css styles every bare <main> with padding (26px sides 60px). This <main> is the panel itself, so
+   that rule inset it and left a 60px empty band under the composer. Reset it here. */
+.cp-thread { min-height: 0; }
 .cp-head {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px;
   padding: 14px 24px; border-bottom: 1px solid var(--cp-line); background: rgba(255, 255, 255, 0.72); backdrop-filter: blur(10px);
@@ -252,8 +260,8 @@
 .cp-hero::after { content: ''; position: absolute; left: 28px; bottom: 0; width: 64px; height: 4px; background: var(--cp-gold); border-radius: 4px 4px 0 0; }
 .cp-hero h2 { font-size: 24px; margin-bottom: 6px; color: #fff; }
 .cp-hero p { margin: 0; max-width: 62ch; color: #e6ecf6; }
-.cp-cards { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
-.cp-card { text-align: left; padding: 16px; border-radius: 14px; border: 1px solid var(--cp-line); background: var(--cp-surface); cursor: pointer; display: grid; gap: 6px; box-shadow: var(--cp-shadow); transition: transform .15s, border-color .15s; }
+.cp-cards { display: grid; gap: 12px; align-items: stretch; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.cp-card { text-align: left; padding: 16px; border-radius: 14px; border: 1px solid var(--cp-line); background: var(--cp-surface); cursor: pointer; display: grid; gap: 6px; align-content: start; align-self: stretch; box-shadow: var(--cp-shadow); transition: transform .15s, border-color .15s; }
 .cp-card:hover { transform: translateY(-2px); border-color: var(--cp-blue); }
 .cp-card-k { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cp-cyan-ink); }
 .cp-card strong { font-family: var(--cp-font-head); font-size: 15px; }
@@ -280,6 +288,11 @@
 .cp-scope[data-open='false'] .cp-scope-row { display: none; }
 .cp-scope-text { flex: 1 1 280px; min-width: 0; }
 
+/* Under 900px the fixed bottom menu bar (62px plus the safe area) sits over the page, so the panel stops above it
+   and the composer stays visible. Before, the stray 60px padding on <main> did this by accident. */
+@media (max-width: 899px) {
+  .app-shell-body > .main-content-area:has(.cp) { padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)) !important; }
+}
 @media (max-width: 960px) {
   .cp { grid-template-columns: minmax(0, 1fr); }
   .cp-rail { position: absolute; z-index: 20; inset: 0 auto 0 0; width: min(88vw, 320px); transform: translateX(-102%); transition: transform .2s; box-shadow: 0 0 40px rgba(22, 38, 63, 0.3); background: #fff; }

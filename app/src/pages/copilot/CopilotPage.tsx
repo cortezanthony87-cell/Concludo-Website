@@ -100,20 +100,37 @@ const CopilotPageInner: React.FC = () => {
   const today = useMemo(() => melbourneToday(), []);
   const dataMode: 'live' | 'sample' = (typeof window !== 'undefined' && (window as any).__CONCLUDO_COPILOT_SAMPLE__) ? 'sample' : 'live';
 
+  // Rebuild the client only when who is asking really changes. Depending on the whole profile object made it
+  // rebuild (and reload the list) every time the profile refreshed.
+  const userId: string | null = user?.id ?? null;
+  const orgId: string | null = profile?.organization_id || null;
+  const profTeamId: string | null = profile?.team_id || null;
   useEffect(() => {
-    if (!user || !supabase) return;
-    setClient(new CopilotClient({ supabase, userId: user.id, organizationId: profile?.organization_id || null, teamId: profile?.team_id || null }));
-  }, [user, profile, supabase]);
+    if (!userId || !supabase) return;
+    setClient(new CopilotClient({ supabase, userId, organizationId: orgId, teamId: profTeamId }));
+  }, [userId, orgId, profTeamId, supabase]);
 
+  const loadSeq = useRef(0);
+  const [convsFailed, setConvsFailed] = useState<string | null>(null);
   const loadConversations = useCallback(async (c: CopilotClient) => {
+    const seq = ++loadSeq.current;
+    setConvsFailed(null);
+    // Only show the spinner on the first load. A reload keeps the list that is already on screen.
+    setLoadingConvs((was) => was || seq === 1);
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      setLoadingConvs(true);
-      const data = await c.listConversations();
+      const data = await Promise.race([
+        c.listConversations(),
+        new Promise<never>((_, rej) => { timer = setTimeout(() => rej(new Error('Loading conversations took too long.')), 15000); }),
+      ]);
+      if (seq !== loadSeq.current) return;
       setConversations(data);
     } catch (e: any) {
-      setError(e?.message || 'Could not load conversations.');
+      if (seq !== loadSeq.current) return;
+      setConvsFailed(e?.message || 'Could not load conversations.');
     } finally {
-      setLoadingConvs(false);
+      if (timer) clearTimeout(timer);
+      if (seq === loadSeq.current) setLoadingConvs(false);
     }
   }, []);
 
@@ -275,6 +292,11 @@ const CopilotPageInner: React.FC = () => {
           <div className="cp-rail-label">Recent</div>
           {loadingConvs ? (
             <div className="cp-empty-note" role="status"><RotateCw size={14} aria-hidden /> Loading conversations</div>
+          ) : convsFailed && conversations.length === 0 ? (
+            <div className="cp-empty-note" role="alert">
+              Could not load conversations. {convsFailed}{' '}
+              <button type="button" className="cp-btn cp-btn-quiet" onClick={() => client && loadConversations(client)}>Try again</button>
+            </div>
           ) : filtered.length === 0 ? (
             <div className="cp-empty-note">{convSearch ? 'No conversation matches that search.' : 'No conversations yet. Ask your first question.'}</div>
           ) : filtered.map((c) => (
