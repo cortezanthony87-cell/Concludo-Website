@@ -187,7 +187,7 @@ export const ACTIONS: Record<ActionKey, ActionSpec> = {
     explain: () => 'The workflow stops here until a person approves it in the Approval Centre.',
   },
   run_agent: {
-    key: 'run_agent', kind: 'do', label: 'Run an AI agent', group: 'Concludo', apps: ['concludo'],
+    key: 'run_agent', kind: 'do', label: 'Run a Concludo agent', group: 'Concludo', apps: ['concludo'],
     fields: [{ key: 'agent', label: 'Agent', kind: 'select', required: true, options: AGENT_STEP_OPTIONS }],
     explain: (s) => `The ${optionLabel(ACTIONS.run_agent.fields[0], s.settings.agent) || 'chosen'} agent runs on your records. Any drafts it writes wait in the Approval Centre and are never sent by Concludo.`,
   },

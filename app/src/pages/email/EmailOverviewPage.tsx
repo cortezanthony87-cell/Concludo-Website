@@ -625,8 +625,8 @@ export const EmailOverviewPage: React.FC = () => {
                     <span className="env-value">{selectedRecord.thread.subject}</span>
                   </div>
                   <div>
-                    <span className="env-label">Model</span>
-                    <span className="env-value">Concludo Intelligence (Australian English)</span>
+                    <span className="env-label">Language</span>
+                    <span className="env-value">Australian English</span>
                   </div>
                   <div>
                     <span className="env-label">Length</span>

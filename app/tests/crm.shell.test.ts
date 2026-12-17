@@ -102,7 +102,7 @@ group('The destinations are complete, internal and grouped', () => {
     'Commitments',
     'Account Plans',
     'Service',
-    'AI Proposals',
+    'Suggestions',
     'Reports',
     'Data Quality',
     'Imports',
@@ -144,7 +144,7 @@ group('An unknown path lands somewhere useful', () => {
   assertEqual(crmDestinationForPath('/crm').label, 'Today', 'the root resolves to Today');
   assertEqual(
     crmDestinationForPath('/crm/proposals').label,
-    'AI Proposals',
+    'Suggestions',
     'a child path resolves to its own destination'
   );
   assertEqual(

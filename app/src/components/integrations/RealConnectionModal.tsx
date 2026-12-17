@@ -541,7 +541,7 @@ export const RealConnectionModal: React.FC<RealConnectionModalProps> = ({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-xs font-semibold text-[#E2B53C]">
                   <Sparkles className="w-4 h-4 text-[#E2B53C]" />
-                  <span>Effortless Workspace AI</span>
+                  <span>Works with your Workspace</span>
                 </div>
                 <span className="text-[10.5px] font-medium text-emerald-400 bg-emerald-950/60 border border-emerald-800/60 px-2 py-0.5 rounded-full">
                   Included in Plan

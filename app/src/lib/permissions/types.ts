@@ -202,9 +202,9 @@ export const FEATURE_LABELS: Record<FeatureKey, string> = {
   deck_export: 'Client Deck Export',
   action_timeline_export: 'Action Timeline Export',
   model_drafting: 'Model Drafting',
-  ai_agents: 'AI Agents',
+  ai_agents: 'Agents',
   workflow_orchestration: 'Workflow Orchestration',
-  intelligent_automation: 'Intelligent Automation',
+  intelligent_automation: 'Automation',
   agent_memory: 'Agent Memory',
   workflow_approvals: 'Workflow Approvals',
   // Tasklet 20 Labels

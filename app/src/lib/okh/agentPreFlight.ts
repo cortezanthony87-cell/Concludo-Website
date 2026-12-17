@@ -170,5 +170,5 @@ export function okhGapWarning(preflight: OkhPreflightResult): string | null {
   if (preflight.gaps.length === 0) return null;
   const labels = preflight.gaps.slice(0, 5).map((g) => g.displayLabel);
   const more = preflight.gaps.length > 5 ? ` and ${preflight.gaps.length - 5} more` : '';
-  return `Note: The following fields are missing from the Organisation Knowledge Hub and may affect output quality: ${labels.join(', ')}${more}. Consider running AI enrichment or completing these fields manually.`;
+  return `Note: The following fields are missing from the Organisation Knowledge Hub and may affect output quality: ${labels.join(', ')}${more}. Consider running enrichment or completing these fields manually.`;
 }

@@ -331,7 +331,7 @@ export const OrganisationKnowledgeHubPage: React.FC = () => {
           className={`view-nav-item ${activeScreen === 'ai-suggestions' ? 'active' : ''}`}
           onClick={() => setActiveScreen('ai-suggestions')}
         >
-          AI Suggestions
+          Suggestions
           {pendingProposals.length > 0 && <span className="badge">{pendingProposals.length}</span>}
         </div>
         <div
@@ -380,9 +380,12 @@ export const OrganisationKnowledgeHubPage: React.FC = () => {
                 </button>
                 <button
                   className="btn btn-gold"
-                  onClick={() => setShowEnrichModal(true)}
+                  disabled
+                  aria-disabled="true"
+                  title="Not available yet"
+                  style={{ opacity: 0.55, cursor: 'not-allowed' }}
                 >
-                  ⚡ Populate With AI
+                  Fill from your records (Not available yet)
                 </button>
               </div>
             </div>
@@ -405,7 +408,7 @@ export const OrganisationKnowledgeHubPage: React.FC = () => {
               <div className="stat-tile-sub">{emptyCount} fields empty</div>
             </div>
             <div className="stat-tile">
-              <div className="stat-tile-label">Pending AI</div>
+              <div className="stat-tile-label">Pending suggestions</div>
               <div className="stat-tile-value" style={{ color: 'var(--warning)' }}>
                 {pendingProposals.length}
               </div>
@@ -424,7 +427,7 @@ export const OrganisationKnowledgeHubPage: React.FC = () => {
             <div className="action-strip">
               <span className="action-strip-icon">⚡</span>
               <div className="action-strip-text">
-                <strong>{pendingProposals.length} AI suggestions</strong> are ready for your review.
+                <strong>{pendingProposals.length} suggestions</strong> are ready for your review.
               </div>
               <button
                 className="btn btn-secondary btn-sm"
@@ -542,7 +545,7 @@ export const OrganisationKnowledgeHubPage: React.FC = () => {
                               <td>
                                 {fv.source_type && (
                                   <span className={`source-pill source-${fv.is_ai_generated ? 'ai' : 'manual'}`}>
-                                    {fv.is_ai_generated ? 'AI' : 'Manual'}
+                                    {fv.is_ai_generated ? 'Drafted' : 'Manual'}
                                   </span>
                                 )}
                               </td>
@@ -558,9 +561,9 @@ export const OrganisationKnowledgeHubPage: React.FC = () => {
                                   </span>
                                   <span
                                     className="icon-btn"
-                                    title="Improve with AI"
-                                    onClick={() => setActiveScreen('ai-suggestions')}
-                                    style={{ cursor: 'pointer' }}
+                                    title="Not available yet"
+                                    aria-disabled="true"
+                                    style={{ cursor: 'not-allowed', opacity: 0.45 }}
                                   >
                                     ✨
                                   </span>
@@ -697,7 +700,7 @@ export const OrganisationKnowledgeHubPage: React.FC = () => {
                     Add
                   </button>
                   <button className="btn btn-secondary btn-sm" onClick={() => setActiveScreen('ai-suggestions')}>
-                    ✨ AI
+                    ✨ Suggestions
                   </button>
                 </div>
               </div>
@@ -722,7 +725,7 @@ export const OrganisationKnowledgeHubPage: React.FC = () => {
                     Add
                   </button>
                   <button className="btn btn-secondary btn-sm" onClick={() => setActiveScreen('ai-suggestions')}>
-                    ✨ AI
+                    ✨ Suggestions
                   </button>
                 </div>
               </div>
@@ -839,7 +842,7 @@ export const OrganisationKnowledgeHubPage: React.FC = () => {
                 <span className="impact-badge impact-high">High</span>
               </div>
               <div className="rec-desc">
-                Used by AI agents across proposals and pipeline forecasting. Without this field, agents cannot
+                Used by Concludo agents across proposals and pipeline forecasting. Without this field, agents cannot
                 calibrate commercial scale accurately.
               </div>
               <div className="rec-actions">
@@ -852,8 +855,14 @@ export const OrganisationKnowledgeHubPage: React.FC = () => {
                 >
                   Add Now
                 </button>
-                <button className="btn btn-secondary btn-sm" onClick={() => setActiveScreen('ai-suggestions')}>
-                  ✨ Request AI
+                <button
+                  className="btn btn-secondary btn-sm"
+                  disabled
+                  aria-disabled="true"
+                  title="Not available yet"
+                  style={{ opacity: 0.55, cursor: 'not-allowed' }}
+                >
+                  ✨ Request a suggestion (Not available yet)
                 </button>
               </div>
             </div>
@@ -867,7 +876,7 @@ export const OrganisationKnowledgeHubPage: React.FC = () => {
                 <span className="impact-badge impact-high">High</span>
               </div>
               <div className="rec-desc">
-                AI-inferred with no primary source document linked. Adding a reliable source document or confirming
+                Drafted with no primary source document linked. Adding a reliable source document or confirming
                 manually improves meeting briefs and email personalisation.
               </div>
               <div className="rec-actions">
@@ -920,7 +929,7 @@ export const OrganisationKnowledgeHubPage: React.FC = () => {
           <div className="page-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
               <h1>
-                AI Suggestions{' '}
+                Suggestions{' '}
                 {pendingProposals.length > 0 && (
                   <span className="badge" style={{ fontSize: '14px', padding: '2px 8px', verticalAlign: 'middle' }}>
                     {pendingProposals.length}
@@ -928,7 +937,7 @@ export const OrganisationKnowledgeHubPage: React.FC = () => {
                 )}
               </h1>
               <div className="page-header-sub">
-                Review AI-generated values before they are saved to the hub
+                Review drafted values before they are saved to the hub
               </div>
             </div>
             {pendingProposals.length > 0 && (
@@ -949,7 +958,7 @@ export const OrganisationKnowledgeHubPage: React.FC = () => {
           <div className="section-group-header">Pending ({pendingProposals.length})</div>
           {pendingProposals.length === 0 ? (
             <p style={{ color: 'var(--slate)', fontSize: '14px', padding: '16px 0' }}>
-              No pending suggestions. All AI proposals have been reviewed.
+              No pending suggestions. All suggestions have been reviewed.
             </p>
           ) : (
             pendingProposals.map((prop) => {
@@ -1298,7 +1307,7 @@ export const OrganisationKnowledgeHubPage: React.FC = () => {
             }}
           >
             <h3 style={{ fontFamily: "'Poppins', sans-serif", fontSize: '18px', fontWeight: 600, color: 'var(--navy)', marginBottom: '8px' }}>
-              Populate Hub With AI
+              Fill from your records
             </h3>
             <p style={{ fontSize: '13px', color: 'var(--slate)', lineHeight: 1.5, marginBottom: '12px' }}>
               The KAM Agent will analyse available relationship records, notes, and documents to suggest structured values for empty and uncertain fields.

@@ -88,7 +88,7 @@ export async function fetchPermanentTemplates(user: any): Promise<WorkflowTempla
         description: row.description || '',
         category: 'Permanent Templates' as any,
         applicationsRequired: row.applications_required || [],
-        concludoServicesRequired: row.concludo_services_required || ['Approval Centre', 'AI Agents'],
+        concludoServicesRequired: row.concludo_services_required || ['Approval Centre', 'Agents'],
         approvalRequired: Boolean(row.approval_required),
         setupTimeCategory: (row.setup_time_category as any) || '5 mins',
         exampleTrigger: row.example_trigger || 'When trigger occurs',
@@ -160,7 +160,7 @@ export async function savePermanentTemplate(
     applicationsRequired: Array.isArray((workflow as any).definition_json?.steps)
       ? Array.from(new Set((workflow as any).definition_json.steps.map((s: any) => s.application).filter(Boolean)))
       : [],
-    concludoServicesRequired: ['Approval Centre', 'AI Agents', 'Workflows'],
+    concludoServicesRequired: ['Approval Centre', 'Agents', 'Workflows'],
     approvalRequired: true,
     setupTimeCategory: '5 mins',
     exampleTrigger: (workflow as any).trigger_type || 'Automated trigger',

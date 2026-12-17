@@ -85,7 +85,7 @@ export function validateWorkflowDefinition(
       code: 'NO_STEPS',
       message: 'Workflow does not contain any executable steps.',
       severity: 'error',
-      userFacingSuggestion: 'Add at least one action or AI agent step to the workflow.',
+      userFacingSuggestion: 'Add at least one action or agent step to the workflow.',
     });
     return { isValid: errors.length === 0, errors, warnings };
   }

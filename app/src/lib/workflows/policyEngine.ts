@@ -202,7 +202,7 @@ export function evaluateWorkflowPolicies(
   }
 
   if (aiCallCount > (config.aiAgentCallMaximum || 10)) {
-    violations.push(`Workflow defines ${aiCallCount} AI Agent steps, exceeding the limit of ${config.aiAgentCallMaximum}.`);
+    violations.push(`Workflow defines ${aiCallCount} agent steps, exceeding the limit of ${config.aiAgentCallMaximum}.`);
   }
 
   // Determine policy result

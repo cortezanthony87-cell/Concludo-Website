@@ -79,7 +79,7 @@ export const TIMELINE_KIND_LABELS: Record<TimelineKind, string> = {
   work_change: 'Opportunity change',
   service: 'Service event',
   quote: 'Quote',
-  ai_update: 'Approved AI update',
+  ai_update: 'Approved suggestion',
 };
 
 export const TIMELINE_SOURCE_LABELS: Record<TimelineSource, string> = {

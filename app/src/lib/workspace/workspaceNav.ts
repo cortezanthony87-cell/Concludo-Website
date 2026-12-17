@@ -330,7 +330,7 @@ const DESTINATIONS: WorkspaceDestination[] = [
   /* ---------------------------------------------------------- Automation */
   {
     path: '/agents',
-    label: 'AI Agents',
+    label: 'Agents',
     iconName: 'Bot',
     accessibleDescription: 'The agents that prepare work for you, and how each one is doing.',
     group: 'Automation',

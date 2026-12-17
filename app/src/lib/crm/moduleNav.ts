@@ -183,7 +183,7 @@ export const CRM_MODULE_DESTINATIONS: CrmDestination[] = [
   },
   {
     path: '/crm/proposals',
-    label: 'AI Proposals',
+    label: 'Suggestions',
     iconName: 'Sparkles',
     accessibleDescription: 'Proposed CRM updates awaiting confirmation. Nothing is applied here.',
     group: 'Evidence',

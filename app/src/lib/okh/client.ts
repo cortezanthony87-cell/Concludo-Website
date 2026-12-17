@@ -46,7 +46,7 @@ export const OKH_SECTION_TITLES: Record<OkhSectionKey, string> = {
   operations: 'Operations & Structure',
   strategy: 'Strategic Priorities',
   policies: 'Policies & Compliance',
-  ai_layer: 'AI & Automation Context',
+  ai_layer: 'Automation context',
 };
 
 export async function fetchFieldDefinitions(): Promise<OkhFieldDefinition[]> {

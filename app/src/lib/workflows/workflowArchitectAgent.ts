@@ -455,7 +455,7 @@ export async function executeWorkflowArchitect(
       },
       {
         key: 'parse_and_extract_actions',
-        displayName: 'AI Action Extraction & Triage',
+        displayName: 'Action extraction and triage',
         stepType: 'ai_agent',
         purpose: 'Extracts sender identity, message intent, urgency, and specific reply commitments from each message.',
         application: 'concludo_ai_agents',
@@ -694,7 +694,7 @@ export async function executeWorkflowArchitect(
       },
       {
         key: 'invoke_meeting_ai_agent',
-        displayName: 'Meeting AI Agent (Summary & Action Extraction)',
+        displayName: 'Meeting agent (Summary & Action Extraction)',
         stepType: 'ai_agent',
         purpose: 'Analyses transcript to extract factual summaries, decisions, and action items with evidence links.',
         application: 'concludo_ai_agents',
@@ -805,7 +805,7 @@ export async function executeWorkflowArchitect(
 
     approvalsRequired.push('approval_centre_review');
     plainLanguageExplanation.push('1. Verifies meeting access and deduplication security.');
-    plainLanguageExplanation.push('2. Invokes Meeting AI Agent to extract evidence-grounded actions.');
+    plainLanguageExplanation.push('2. Invokes Meeting agent to extract evidence-grounded actions.');
     plainLanguageExplanation.push('3. Routes extracted items to Approval Centre for project owner sign-off.');
     plainLanguageExplanation.push('4. Creates approved tasks in Concludo Projects.');
     plainLanguageExplanation.push('5. Adds approved deadlines to Concludo Calendar.');
@@ -912,8 +912,8 @@ export function buildMeetingFollowthroughVerticalSlice(): WorkflowDefinition {
       },
       {
         key: 'invoke_meeting_ai_agent',
-        name: 'Meeting AI Agent',
-        displayName: 'Meeting AI Agent (Summary & Action Extraction)',
+        name: 'Meeting agent',
+        displayName: 'Meeting agent (Summary & Action Extraction)',
         stepType: 'ai_agent',
         service: 'concludo_ai_agents',
         purpose: 'Analyses transcript to extract factual summaries, decisions, and action items with evidence links.',

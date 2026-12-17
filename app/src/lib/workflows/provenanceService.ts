@@ -35,7 +35,7 @@ export function explainProvenance(resourceType: string, resourceId: string): str
 
   switch (record.sourceType) {
     case 'meeting_transcript':
-      return `Derived from Meeting '${record.sourceId}' (Transcript reference: ${record.sourceLocation || 'Full transcript'}) processed by ${record.agentId || 'Concludo AI Agent'} under Workflow v${record.workflowVersion}.`;
+      return `Derived from Meeting '${record.sourceId}' (Transcript reference: ${record.sourceLocation || 'Full transcript'}) processed by ${record.agentId || 'Concludo agent'} under Workflow v${record.workflowVersion}.`;
     case 'document':
       return `Extracted from Document '${record.sourceId}' (Section: ${record.sourceLocation || 'General content'}) via Workflow v${record.workflowVersion}.`;
     case 'crm_deal':

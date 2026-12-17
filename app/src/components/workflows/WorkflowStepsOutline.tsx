@@ -52,7 +52,7 @@ export const WorkflowStepsOutline: React.FC<WorkflowStepsOutlineProps> = ({
           else if (isApproval) typeWord = 'APPROVAL';
           else if (step.stepType === 'logic' || step.stepType === 'branch') typeWord = 'CONDITION';
           else if (step.stepType === 'wait') typeWord = 'WAIT';
-          else if (step.stepType === 'ai_agent' || (step.name && step.name.toLowerCase().includes('ai'))) typeWord = 'AI';
+          else if (step.stepType === 'ai_agent' || (step.name && step.name.toLowerCase().includes('ai'))) typeWord = 'Drafting';
 
           const isBuiltIn =
             !step.application ||

@@ -256,7 +256,7 @@ export function composeToday(
     },
     {
       key: 'proposals',
-      label: 'AI proposals awaiting approval',
+      label: 'Suggestions awaiting approval',
       count: awaitingProposals.length,
       note: 'Proposed CRM updates. Nothing is applied until a person confirms it.',
       destination: '/crm/proposals',
@@ -542,7 +542,7 @@ export function composeToday(
     },
     {
       key: 'proposals',
-      title: 'AI proposal queue',
+      title: 'Suggestion queue',
       description: 'Proposed CRM updates. Nothing is applied until a person confirms it.',
       emptyMessage: 'No proposed updates are waiting.',
       destination: '/crm/proposals',

@@ -161,7 +161,7 @@ export const PIPELINE: readonly StageDefinition[] = [
   {
     id: 'ai_safety_preprocess',
     order: 10,
-    label: 'AI safety preprocessing',
+    label: 'Safety preprocessing',
     kind: 'local',
     description: 'Wrap content as untrusted data, strip fence markers, scan for injection attempts and record them as observations.',
     requires: [],

@@ -168,7 +168,7 @@ export const CustomerWorkspaceView: React.FC<CustomerWorkspaceViewProps> = ({ on
                 onClick={() => setTimelineFilter('ai_proposal')}
                 className={`hub-chip ${timelineFilter === 'ai_proposal' ? 'gold' : 'light'}`}
               >
-                AI proposals
+                Suggestions
               </button>
               <span style={{ marginLeft: 'auto', fontSize: '11.5px', color: 'var(--hub-slate)' }}>
                 Screen S10: {timelineItems.length} items · Newest first {isOrderValid ? '(verified)' : ''}

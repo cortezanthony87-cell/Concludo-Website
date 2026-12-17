@@ -94,7 +94,7 @@ export function getPlatformHealthOverview(circuitBreakersCount: number = 0): Pla
       latencyMs: 15,
     },
     {
-      name: 'AI Agent Runtime',
+      name: 'Agent runtime',
       state: 'HEALTHY',
       lastCheck: now,
       since: now,

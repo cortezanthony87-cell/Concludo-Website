@@ -272,7 +272,7 @@ export const GenerateToCalendarDrawer: React.FC<GenerateToCalendarDrawerProps> =
 
         <div style={{ background: '#F4F6FA', padding: '10px 24px', borderBottom: '1px solid #D9DFE9', fontSize: '12px', color: '#5A6478', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div>
-            <strong>Smart Scan Active:</strong> Scans existing project calendar items. Only new items are added; past actions remain if unticked.
+            <strong>Scan active:</strong> Scans existing project calendar items. Only new items are added; past actions remain if unticked.
           </div>
           {scanning && (
             <span style={{ fontSize: '11px', color: '#BC8A1C', fontWeight: 600 }}>

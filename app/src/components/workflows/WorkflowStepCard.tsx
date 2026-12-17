@@ -33,7 +33,7 @@ export const WorkflowStepCard: React.FC<WorkflowStepCardProps> = ({
     typeWord = 'STARTS WHEN';
     typeClass = 'trigger';
   } else if (step.stepType === 'ai_agent' || (step.name && step.name.toLowerCase().includes('ai'))) {
-    typeWord = 'AI';
+    typeWord = 'Drafting';
     typeClass = 'ai';
   } else if (isApproval) {
     typeWord = 'APPROVAL';

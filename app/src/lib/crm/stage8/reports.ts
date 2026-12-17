@@ -280,7 +280,7 @@ export function salesReport(data: CrmWorkspaceData, now: string): RoleReport {
         path: '/crm/commitments',
       },
       {
-        label: 'AI proposals',
+        label: 'Suggestions',
         count: proposals.length,
         meaning: 'Waiting for somebody. Nothing has been applied.',
         path: '/crm/proposals',

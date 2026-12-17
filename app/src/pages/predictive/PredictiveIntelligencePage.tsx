@@ -125,7 +125,7 @@ export const PredictiveIntelligencePage: React.FC = () => {
               Predictive Intelligence
             </h1>
             <span style={{ fontSize: '0.75rem', padding: '3px 8px', borderRadius: '4px', background: 'rgba(226, 181, 60, 0.15)', color: '#e2b53c', border: '1px solid rgba(226, 181, 60, 0.3)', fontWeight: 600 }}>
-              Advisory AI
+              Advisory
             </span>
           </div>
           <p style={{ color: '#94a3b8', margin: 0, fontSize: '0.95rem' }}>

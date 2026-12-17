@@ -349,7 +349,7 @@ export function validateEvidence(evidence: Partial<Evidence>): ValidationResult 
     problems.push({
       field: 'modelVersion',
       message:
-        'An AI-generated assertion names both the model version and the prompt version, so a bad extraction can be traced to what produced it.',
+        'A drafted assertion names both the model version and the prompt version, so a bad extraction can be traced to what produced it.',
       enforcedBy: 'crm_evidence_ai_has_versions',
     });
   }

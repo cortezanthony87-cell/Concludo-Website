@@ -94,7 +94,7 @@ export function proposeHubUpdate(args: ProposeHubUpdateArgs): Proposal {
     context,
     data,
     role: 'crm_contributor',
-    doing: 'record an AI proposal',
+    doing: 'record a suggestion',
     eventType: 'proposal_created',
     subjectTable: 'crm_proposals',
     before: null,

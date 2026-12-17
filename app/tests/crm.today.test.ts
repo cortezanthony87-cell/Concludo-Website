@@ -58,7 +58,7 @@ group('Today has the twelve cards and the ten panels the brief asks for', () => 
     'Pipeline movement',
     'Meetings requiring follow-through',
     'Customers that may need attention',
-    'AI proposal queue',
+    'Suggestion queue',
     'Data quality review',
     'Upcoming renewals',
   ];
