@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Bookmark, BookmarkPlus, Edit2, Menu, Plus, RotateCw, Search, Send, Sparkles, Trash2 } from 'lucide-react';
 import { useAuth } from '../../lib/auth/AuthContext';
 import {
@@ -30,10 +30,10 @@ const ASSISTANTS: Array<{ id: AssistantType; label: string }> = [
 ];
 
 const STARTERS = [
-  { k: 'Project history', t: 'Show me everything recorded for this project', d: 'Meetings, decisions, actions and risks, in date order.', q: 'Summarise the history of this project: meetings, decisions, actions and risks.' },
-  { k: 'Owed to a client', t: 'What do we owe this client?', d: 'Open actions committed to the client, with due dates.', q: 'What actions are we still owed to deliver to this client?' },
-  { k: 'A period', t: 'What happened in a period?', d: 'Set the period above, then ask.', q: 'What was decided and what is still open in this period?' },
-  { k: 'Workflow health', t: 'Anything waiting on me?', d: 'Pending approvals, failed runs and open incidents.', q: 'What approvals are pending and which workflow runs failed recently?' },
+  { id: 'history', k: 'Project history', t: 'Show me everything recorded for this project', d: 'Meetings, decisions, actions and risks, in date order.', q: 'Summarise the history of this project: meetings, decisions, actions and risks.' },
+  { id: 'client', k: 'Owed to a client', t: 'What do we owe this client?', d: 'Open actions committed to the client, with due dates.', q: 'What actions are we still owed to deliver to this client?' },
+  { id: 'period', k: 'A period', t: 'What happened in a period?', d: 'Set the period above, then ask.', q: 'What was decided and what is still open in this period?' },
+  { id: 'workflow', k: 'Workflow health', t: 'Anything waiting on me?', d: 'Pending approvals, failed runs and open incidents.', q: 'What approvals are pending and which workflow runs failed recently?' },
 ];
 
 const STAGES: Array<{ id: CopilotStage; label: string }> = [
@@ -97,6 +97,7 @@ const CopilotPageInner: React.FC = () => {
   const [deleting, setDeleting] = useState<CopilotConversation | null>(null);
 
   const endRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const today = useMemo(() => melbourneToday(), []);
   const dataMode: 'live' | 'sample' = (typeof window !== 'undefined' && (window as any).__CONCLUDO_COPILOT_SAMPLE__) ? 'sample' : 'live';
 
@@ -111,6 +112,34 @@ const CopilotPageInner: React.FC = () => {
   }, [userId, orgId, profTeamId, supabase]);
 
   const loadSeq = useRef(0);
+
+  // Compact (short window) question box: starts one line tall and grows as the user types, up to its max height.
+  // The compact state comes from the stylesheet (custom property --cp-compact set inside the container query), so the
+  // decision stays in one place. In tall windows the box is left exactly as before (two rows, no inline height).
+  const fitInput = useCallback(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    const cs = getComputedStyle(el);
+    if (cs.getPropertyValue('--cp-compact').trim() !== '1') {
+      if (el.style.height) el.style.height = '';
+      if (el.rows !== 2) el.rows = 2;
+      return;
+    }
+    if (el.rows !== 1) el.rows = 1;
+    el.style.height = 'auto';
+    const max = parseFloat(cs.maxHeight) || 160;
+    const border = el.offsetHeight - el.clientHeight;
+    el.style.height = `${Math.min(el.scrollHeight + border, max)}px`;
+  }, []);
+  useLayoutEffect(() => { fitInput(); }, [input, fitInput]);
+  useEffect(() => {
+    const el = inputRef.current;
+    const host = el?.closest('.cp-main');
+    if (!host || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => fitInput());
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, [fitInput]);
   const [convsFailed, setConvsFailed] = useState<string | null>(null);
   const loadConversations = useCallback(async (c: CopilotClient) => {
     const seq = ++loadSeq.current;
@@ -410,8 +439,8 @@ const CopilotPageInner: React.FC = () => {
                 </div>
                 <div className="cp-cards">
                   {STARTERS.map((s) => (
-                    <button key={s.k} type="button" className="cp-card" onClick={() => setInput(s.q)}>
-                      <span className="cp-card-k">{s.k}</span><strong>{s.t}</strong><span>{s.d}</span>
+                    <button key={s.k} type="button" className="cp-card" title={s.d} aria-describedby={`cp-card-d-${s.id}`} onClick={() => setInput(s.q)}>
+                      <span className="cp-card-k">{s.k}</span><strong>{s.t}</strong><span className="cp-card-d" id={`cp-card-d-${s.id}`}>{s.d}</span>
                     </button>
                   ))}
                 </div>
@@ -463,12 +492,12 @@ const CopilotPageInner: React.FC = () => {
             </div>
             <div className="cp-compose-row">
               <label className="cp-sr" htmlFor="cp-input">Ask Copilot</label>
-              <textarea id="cp-input" rows={2} placeholder="Ask about a project, client or period" value={input}
+              <textarea id="cp-input" ref={inputRef} rows={2} placeholder="Ask about a project, client or period" value={input}
                 onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
               <button type="button" className="cp-btn cp-btn-primary" onClick={() => send()} disabled={!input.trim() || !!stage} aria-label="Send question"><Send size={16} aria-hidden /> Ask</button>
             </div>
-            <div className="cp-hint">Enter to send, Shift and Enter for a new line. Copilot proposes. A person approves. It never sends or runs anything itself.</div>
+            <div className="cp-hint"><span className="cp-hint-full">Enter to send, Shift and Enter for a new line. Copilot proposes. A person approves. It never sends or runs anything itself.</span><span className="cp-hint-short">Copilot proposes. A person approves.</span></div>
           </div>
         </footer>
       </main>

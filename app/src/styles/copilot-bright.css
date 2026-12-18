@@ -282,6 +282,13 @@
 .cp-card-k { font-size: 12px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--cp-cyan-ink); }
 .cp-card strong { font-family: var(--cp-font-head); font-size: 15px; }
 .cp-card span { color: var(--cp-muted); font-size: 13.5px; }
+/* Compact starter cards (v56), same short-thread trigger as the slim banner. The description line is hidden (it stays as the
+   card's tooltip and in aria-describedby), the padding and gap are tighter. Label and question title stay. */
+@container cpv (max-height: 511.9px) {
+  .cp-cards { gap: 10px; }
+  .cp-card { padding: 8px 12px; }
+  .cp-card .cp-card-d { display: none; }
+}
 
 /* composer */
 .cp-composer { padding: 12px 24px 16px; border-top: 1px solid var(--cp-line); background: rgba(255, 255, 255, 0.86); backdrop-filter: blur(10px); }
@@ -293,6 +300,17 @@
 .cp-assist button { min-height: 32px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--cp-line); background: var(--cp-surface); font-size: 12.5px; font-weight: 600; cursor: pointer; color: var(--cp-ink-2); }
 .cp-assist button[aria-pressed='true'] { background: var(--cp-ink); color: #fff; border-color: var(--cp-ink); }
 .cp-hint { font-size: 12px; color: var(--cp-muted); }
+/* Compact question box (v56). Decided by the height of the whole panel (.cp-main), not the thread, because the box itself
+   changes the thread height and a thread-based rule could flip back and forth. 800px is below the 844px panel height at which
+   the thread falls under 560px with the full composer, so the thread stays under the slim-banner trigger above. */
+.cp-main { container-type: size; container-name: cpm; }
+.cp-hint-short { display: none; }
+@container cpm (max-height: 799.9px) {
+  .cp-composer { --cp-compact: 1; }
+  .cp-compose-row textarea { min-height: 40px; padding: 9px 14px; }
+  .cp-hint-full { display: none; }
+  .cp-hint-short { display: inline; }
+}
 
 .cp-error { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 14px; border-radius: 12px; background: #fee2e2; color: #7f1d1d; border: 1px solid #fbc3c3; }
 
@@ -439,6 +457,7 @@
 }
 @media print {
   .cp { display: block; height: auto; overflow: visible; background: #fff; }
+  .cp-main { container-type: normal; }
   .cp-rail, .cp-head, .cp-scope, .cp-composer, .cp-rep-actions, .cp-follow-wrap, .cp-rep-side .cp-toc { display: none !important; }
   .cp-thread { overflow: visible; padding: 0; container-type: normal; }
   .cp-report { box-shadow: none; border: none; }
