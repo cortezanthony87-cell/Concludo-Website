@@ -1,3 +1,4 @@
+import { CalendarBulk } from './CalendarBulk';
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAuth } from '../lib/auth/AuthContext';
 import { supabase } from '../lib/supabase/client';
@@ -717,6 +718,19 @@ export const CalendarPage: React.FC = () => {
 
         {/* Topbar Actions */}
         <div className="calendar-topbar-actions">
+          {user && <CalendarBulk
+            key={user.id}
+            client={supabase.client}
+            userId={user.id}
+            rows={items}
+            search={searchQuery}
+            onRemoved={ids => {
+              setItems(prev => prev.filter(item => !ids.has(item.id)));
+              setIsDrawerOpen(false);
+              setSelectedItem(null);
+              void loadData();
+            }}
+          />}
           <div className="calendar-search-box" style={{ position: 'relative' }}>
             <Search size={14} color="#5A6478" style={{ position: 'absolute', left: '10px', top: '10px' }} />
             <input

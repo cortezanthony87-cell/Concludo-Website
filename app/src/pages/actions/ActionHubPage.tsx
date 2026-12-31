@@ -992,6 +992,8 @@ export const ActionHubPage: React.FC = () => {
               source_type: 'other',
               source_title: 'Action Command Hub',
               source_reference: data.id,
+              source_id: data.id,
+              project_id: data.project_id || null,
               visibility: 'private',
             });
           } catch (calErr) {

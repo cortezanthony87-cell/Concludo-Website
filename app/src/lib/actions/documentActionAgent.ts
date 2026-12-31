@@ -241,6 +241,7 @@ export async function saveDocumentActionsToHub(
         source_type: 'other',
         source_id: targetActionId,
         source_reference: targetActionId,
+        project_id: payload.projectId || null,
         source_title: payload.documentName,
         visibility: 'private',
       });
