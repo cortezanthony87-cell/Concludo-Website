@@ -1,0 +1,9 @@
+# Project Hub document import
+
+Release cb0240fc66c8cf79b61474bea4ec6daf73c53c8a on gh-pages extends 62ccbbbe169b46ad7252ffbb06a1dfc1b0edc0d8. This source branch preserves the integration with both deployed project wizards. Do not publish the test harness.
+
+Run the template date build in the adjacent project-template-dates directory first. In that directory create an import subdirectory with the contents of this folder. Use the exact new0.mjs and new1.mjs from the base release and the matching test0.mjs and test1.mjs from the date build. Run node patch.cjs in import to produce the two release JavaScript files in assets. The script stops if an expected patch location changes. Copy project-reader-v1.mjs and the entire project-ocr-v1 directory (including the licences) alongside them. The deployed worker matches pdfjs-dist 6.3.289. Use the Tesseract.js 6.0.1 browser ESM and worker, tesseract.js-core 6.1.2 LSTM wasm.js and @tesseract.js-data/eng 1.0.0 4.0.0_best_int English data. All run on the same origin.
+
+Test in a disposable working directory using Playwright with Chromium at /tmp/chromium, reportlab, Pillow, python-docx, openpyxl and DejaVuSans. Use matching stylesheets and node_modules in the parent directory. Run python formats.py first, then python negative.py and python regression.py. The browser harness mocks all persistence. Fixtures contain synthetic examples.
+
+Read-only extraction supports common schedules, notes and tables. Match decisions and explicit dates, keep unrecognised owners unassigned and avoid inferring a template for imported work. Times are descriptive. No calendar or external posting operations are triggered by import. Source files stay in the browser by default. Keep the existing restrictions on optional copies. The private draft contains extracted content.
