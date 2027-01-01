@@ -1,0 +1,62 @@
+.cHub .cdPlan,.cHub .cdProgress{font-size:15px;line-height:1.45;color:#152b44;min-width:0}
+.cHub .cdTop,.cHub .cdPicks,.cHub .cdLinks,.cHub .cdFilters label{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.cHub .cdTop{justify-content:space-between}
+.cHub .cdPlan h2,.cHub .cdProgress h2{font-size:21px;font-weight:700;margin:0;letter-spacing:-.03em}
+.cHub .cdEmpty{background:linear-gradient(105deg,#f2f9f8,#fbfcfe);padding:32px;border:1px dashed #94b8b3;border-radius:14px;text-align:center}
+.cHub .cdOver,.cHub .cdHeader,.cHub .cdName small{color:#0b7064;font-weight:750;letter-spacing:.08em;text-transform:uppercase;font-size:11px}
+.cHub .cdEmpty h2{font-size:26px;margin-top:6px}
+.cHub .cdEmpty p,.cHub .cdHelp{color:#536579;margin:10px 0 16px;font-size:14px}
+.cHub .cdEmpty .phaseTools{justify-content:center;display:inline-flex}
+.cHub .cdEmpty button,.cHub .cdAdd,.cHub .cdSign{background:#fac94e;border:1px solid #edbb40;color:#17293d;font-weight:700;padding:8px 15px;border-radius:9px;min-height:36px}
+.cHub .cdFilters{margin:16px 0}.cHub .cdFilters .switch{flex-wrap:wrap;max-width:100%;display:flex}
+.cHub .cdFilters .switch button{padding:7px 12px;cursor:pointer;border-radius:7px;color:#324d66;background:transparent;font-size:14px;border:1px solid transparent}
+.cHub .cdFilters .switch button.selected{background:white;color:#122941;font-weight:700;border-color:#d8e2ec}
+.cHub .cdChip{border-radius:18px;border:1px solid #ced9e1;padding:6px 13px;background:white;cursor:pointer;color:#243f5c;font-weight:600;font-size:13px}
+.cHub .cdChip[aria-pressed=true],.cHub .cdPlan select.picked,.cHub .cdSigned{background:#e9f7f3;color:#096557;border-color:#bddfd7}
+.cHub .cdGroup{margin:16px 0;border:1px solid #dfe6ee;border-radius:12px;overflow:visible}
+.cHub .cdBand{padding:12px 15px;background:#eff4f9;border-radius:12px 12px 0 0;justify-content:flex-start;gap:12px}
+.cHub .cdBand strong{font-size:17px;overflow-wrap:anywhere}
+.cHub .cdBand .phaseTools{margin-left:auto;display:flex;gap:4px}
+.cHub .cdBand .phaseTools button{width:30px;height:32px;display:grid;place-items:center;background:transparent;color:#1e3e5f;border:0;cursor:pointer}
+.cHub .cdBand .phaseTools svg{width:16px}.cHub .cdBand button:disabled{opacity:.35}
+.cHub .cdNo{padding:4px 7px;color:white;background:#172e49;border-radius:6px;font-size:12px;font-weight:700}
+.cHub .cdBand small,.cHub .cdName span,.cHub .cdItem small{font-size:13px;display:block;color:#586b80}
+.cHub .cdGroup .cdHelp{padding:8px 16px}
+.cHub .cdLine{display:grid;grid-template-columns:minmax(180px,2fr) minmax(120px,1fr) 148px 120px 120px 70px;align-items:center;gap:12px;padding:14px 16px;border-top:1px solid #e4eaf0}
+.cHub .cdSolo .cdLine{grid-template-columns:minmax(180px,2fr) 154px 126px 126px 70px}
+.cHub .cdPrivate .cdLine{grid-template-columns:minmax(180px,2fr) minmax(130px,1fr) 150px 70px}
+.cHub .cdLine.cdHeader{padding:10px 16px;color:#53677f;letter-spacing:.075em}
+.cHub .cdName{overflow-wrap:anywhere}.cHub .cdName b{display:block;font-size:15px}
+.cHub .cdPlan select,.cHub .cdPlan input[type=date]{font-size:14px;min-width:0;width:100%;background-color:#fff;color:#1d3956;padding:8px 7px;height:40px;border-radius:8px;border:1px solid #d3dde4}
+.cHub .cdPlan .cdFilters select{width:auto}.cHub .cdDest small{display:none}
+.cHub .cdLinks{gap:3px;justify-content:flex-end}.cHub .cdLinks button{cursor:pointer;background:transparent;border:0;font-size:14px;color:#09685f;font-weight:700;padding:5px}.cHub .cdLinks button[title]{font-size:20px;color:#667c91}
+.cHub .cdLinks button:hover{text-decoration:underline}.cHub .cdLate{color:#ad273c}
+.cHub .cdProgress{border-radius:16px;padding:22px 26px;background:white;border:1px solid #dce5ed;margin:14px 0}
+.cHub .cdTrack{height:8px;background:#e8edf3;border-radius:5px;margin:18px 0 10px;overflow:hidden}.cHub .cdTrack i{background:#128473;height:100%;display:block}
+.cHub .cdNumbers{margin-bottom:16px;font-size:14px}
+.cHub .cdStage{border-top:1px solid #dbe3eb;padding:16px 0 12px}
+.cHub .cdStage>.cdTop>b{flex:1;min-width:140px;font-size:17px}
+.cHub .cdSigned,.cHub .cdWait,.cHub .cdDone{border-radius:7px;padding:5px 9px;font-size:13px;font-weight:600}
+.cHub .cdWait{background:#f2f5f8;color:#52657b}
+.cHub .cdProgress summary{font-size:13px;color:#0b7164;font-weight:600;cursor:pointer;margin-top:6px}
+.cHub .cdItem{padding:12px;margin-top:6px;background:#f7fafc;border-radius:8px}
+.cHub .cdItem>span:first-child{flex:1;min-width:190px;overflow-wrap:anywhere}
+.cHub .cdProgress .cdHelp{margin:7px 0 0}
+.cHub .cdPlan button:hover,.cHub .cdSign:hover{filter:brightness(.97)}
+.cHub .cdPlan{container-type:inline-size}
+@container (max-width:930px){
+.cHub .cdGroup .cdLine{grid-template-columns:repeat(2,minmax(0,1fr));padding:12px;gap:10px}
+.cHub .cdLine .cdName{grid-column:1/-1}
+.cHub .cdLine.cdHeader{display:none}
+.cHub .cdLine .cdDest small{display:block;color:#52657b;margin-bottom:3px}
+.cHub .cdLine .cdDest:first-of-type{grid-column:1}
+.cHub .cdLine .cdLinks{grid-column:2;grid-row:2}
+.cHub .cdPlan:not(.cdSolo) .cdLine .cdLinks{grid-column:1/-1;grid-row:auto}
+.cHub .cdBand{gap:7px;padding:10px}.cHub .cdBand .phaseTools{margin:0}.cHub .cdBand strong{flex:1}
+.cHub .cdBand small{width:100%}.cHub .cdBand .cdAdd{margin-left:auto}
+.cHub .cdEmpty{padding:18px 12px}
+.cHub .cdFilters .switch button{padding:6px}
+.cHub .cdPlan input[type=date],.cHub .cdPlan select{max-width:100%;font-size:13px;padding:5px}
+}
+@media(max-width:600px){.cHub .cdProgress{padding:14px}.cHub .cdProgress .cdItem{display:grid;grid-template-columns:minmax(0,1fr)}.cHub .cdItem>span:first-child{min-width:0}}
+.cHub .cdDue small,.cHub .dateDuo label small{display:block;color:#50697e;font-size:12px;font-weight:500;margin-top:3px}.cHub .cdFilters .switch{margin:0}.cHub .cdDue .cdLate{color:#ad273c}
